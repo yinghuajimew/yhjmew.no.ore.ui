@@ -1,26 +1,26 @@
 {
-  "version": "2.5",
-  "versionCode": 16,
+  "version": "2.6",
+  "versionCode": 17,
   "forceUpdate": false,
   "minVersion": "2.4",
   "changelog": {
-    "zh": "2.5:\n1. 下载线程数可调：1 / 2 / 4 / 8 / 16 预设，或自定义 1~16，默认 4。填 1 表示不分段。改小时会自动清掉之前留下的多余分片\n2. 修下载完成后通知栏一直停在「正在合并文件」——先发完成通知再撤前台，撤的时候把新通知一起删了，顺序反了\n3. 自定义签名改成按钮：点一下直接弹出文件选择器，选完立即生效。之前是单选，选了还得再点「确定」才跳\n4. 修「自定义签名」打不开文件管理器：只给 application/octet-stream 时，Android 11+ 会把所有文件过滤掉（.bks 没有注册 MIME）。改走通配类型 + EXTRA_MIME_TYPES，并补 ACTION_OPEN_DOCUMENT 兜底\n5. 选签名后未切换签名类型的 bug 修复\n6. 新增使用前免责说明：正文可滚动、强制停留 10 秒、需手打「我已完整阅读确认」（逐字比对，不可粘贴），可勾「不再展示」\n7. 主界面按钮布局调整：「下载游戏」移到单独一行靠右，正对「共存处理」上方\n8. 繁中 / 港中翻译补齐：清除 20 处残留简体字，统一用语（簽章 / 執行緒 / 網路硬碟 / 連線數 / 支援）",
-    "en": "2.5:\n1. Download threads are configurable: presets 1 / 2 / 4 / 8 / 16, or a custom 1-16. Default 4; 1 disables splitting. Lowering it now cleans up leftover segments\n2. Fixed the notification staying on \"Merging files\" after the download finished (the done notification was replaced by the foreground teardown because the order was reversed)\n3. Custom signature is a button now: tapping opens the file picker directly and takes effect immediately. It used to be a radio option that required pressing OK afterwards\n4. Fixed the custom-signature picker not opening: application/octet-stream made Android 11+ filter out every file (.bks has no registered MIME). Now uses a wildcard type plus EXTRA_MIME_TYPES, with an ACTION_OPEN_DOCUMENT fallback\n5. Fixed the signature type not switching after a file was picked\n6. New pre-flight notice: scrollable, 10-second hold, and you must type the confirmation phrase exactly (paste is blocked). Can be dismissed permanently\n7. Home button layout: \"Download game\" moved to its own right-aligned row above \"Coexistence processing\"\n8. Traditional Chinese translation cleanup: 20 leftover simplified entries removed, terminology unified (簽章 / 執行緒 / 網路硬碟 / 連線數 / 支援)"
+    "zh": "2.6:\n1. 修钩子在启动阶段被误判失败：以前钩上之后 10 秒内没等到游戏调用就拆掉、换下一条特征码，而这个函数要等进到某个界面才调一次，拆装瞬间正好错过，表现成「所有特征码都失效」。现在装上就保留\n2. 新增 5 参 detour，支持 Minecraft 1.26.70\n3. 特征码补到 10 条，覆盖 1.21.90 ~ 1.26.70\n4. 依赖版同步上游，同样支持 1.26.70\n5. 内置 SO 更新为本次构建（独立版 1,288,456 B / 依赖版 530,568 B）",
+    "en": "2.6:\n1. Fixed the hook being given up during startup: it used to be detached if the game did not call it within 10 seconds, then the next signature was tried. The function is only called after you reach a certain screen, so tearing it down missed the call and looked like \"every signature failed\". It now stays attached\n2. Added a 5-argument detour for Minecraft 1.26.70\n3. Signature list expanded to 10 entries, covering 1.21.90 ~ 1.26.70\n4. The dependency build is synced with upstream and supports 1.26.70 as well\n5. Bundled SOs updated to this build (standalone 1,288,456 B / dependency 530,568 B)"
   },
   "downloadSources": [
     {
       "name": "GitHub",
-      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.5/oreUI._2.5_yhjmew.no.ore.ui.apk",
+      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.6/oreUI._2.6_yhjmew.no.ore.ui.apk",
       "region": "海外"
     },
     {
       "name": "Cloudflare",
-      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.5_yhjmew.no.ore.ui.apk",
+      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.6_yhjmew.no.ore.ui.apk",
       "region": "国内外"
     },
     {
       "name": "zihao_il",
-      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.5_yhjmew.no.ore.ui.apk",
+      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.6_yhjmew.no.ore.ui.apk",
       "region": "国内"
     }
   ]
