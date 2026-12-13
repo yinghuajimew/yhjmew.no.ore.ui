@@ -5,6 +5,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 
+import com.google.common.io.ByteStreams;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -84,11 +86,11 @@ public class PackageDetector {
                 ZipEntry entry = entries.nextElement();
                 if (entry.getName().endsWith("package-info.xml")) {
                     InputStream is = zipFile.getInputStream(entry);
-                    byte[] data = Utils.readAllBytes(is);
+                    byte[] data = ByteStreams.toByteArray(is);
                     is.close();
                     try {
                         String pkg = extractPackageNameFromPackageInfoXml(data);
-                        if (pkg != null && pkg.length() > 0) {
+                        if (!pkg.isEmpty()) {
                             return pkg;
                         }
                     } catch (Exception e) {
@@ -101,7 +103,7 @@ public class PackageDetector {
             ZipEntry manifestEntry = zipFile.getEntry("AndroidManifest.xml");
             if (manifestEntry != null) {
                 InputStream is = zipFile.getInputStream(manifestEntry);
-                byte[] data = Utils.readAllBytes(is);
+                byte[] data = ByteStreams.toByteArray(is);
                 is.close();
                 try {
                     String pkg = extractPackageNameFromBinaryManifest(data);

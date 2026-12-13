@@ -4,12 +4,20 @@ package yhjmew.no.ore.ui;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
+
+import com.android.tools.build.apkzlib.zfile.ZFiles;
+import com.android.tools.build.apkzlib.zip.StoredEntry;
+import com.android.tools.build.apkzlib.zip.ZFile;
+import com.android.tools.build.apkzlib.zip.ZFileOptions;
 import com.android.tools.smali.dexlib2.DexFileFactory;
 import com.android.tools.smali.dexlib2.Opcode;
 import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.DexFile;
 import com.android.tools.smali.dexlib2.iface.ExceptionHandler;
@@ -18,9 +26,6 @@ import com.android.tools.smali.dexlib2.iface.MethodImplementation;
 import com.android.tools.smali.dexlib2.iface.TryBlock;
 import com.android.tools.smali.dexlib2.iface.debug.DebugItem;
 import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
-import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
-import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
-import com.android.tools.smali.dexlib2.iface.reference.Reference;
 import com.android.tools.smali.dexlib2.immutable.ImmutableExceptionHandler;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation;
@@ -32,12 +37,18 @@ import com.android.tools.smali.dexlib2.rewriter.MethodRewriter;
 import com.android.tools.smali.dexlib2.rewriter.Rewriter;
 import com.android.tools.smali.dexlib2.rewriter.RewriterModule;
 import com.android.tools.smali.dexlib2.rewriter.Rewriters;
+import com.android.tools.smali.dexlib2.writer.io.MemoryDataStore;
+import com.android.tools.smali.dexlib2.writer.pool.DexPool;
+import com.google.common.io.ByteStreams;
 
-
+import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -49,6 +60,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
+import yhjmew.no.ore.ui.utils.DexUtils;
+import yhjmew.no.ore.ui.utils.FileUtils;
 import yhjmew.no.ore.ui.utils.Utils;
 
 public class ApkProcessor {
@@ -80,12 +93,12 @@ public class ApkProcessor {
      * 注入 dex 的独有类名前缀，用来识别「上次打包的产物」
      */
     private static final byte[] INJECTED_DEX_MARKER =
-            "Ldev/yejdhi/loader/".getBytes(java.nio.charset.Charset.forName("UTF-8"));
+            "Ldev/yejdhi/loader/".getBytes();
 
-    private Context context;
-    private SignatureManager signatureManager;
-    private ManifestPatcher manifestPatcher;
-    private ProgressCallback progressCallback;
+    private final Context context;
+    private final SignatureManager signatureManager;
+    private final ManifestPatcher manifestPatcher;
+    private final ProgressCallback progressCallback;
 
     private int currentSoType = SO_TYPE_STANDALONE;
 
@@ -103,7 +116,10 @@ public class ApkProcessor {
         this.signatureManager = signatureManager;
         this.manifestPatcher = new ManifestPatcher(context);
         this.progressCallback = callback;
-        loadSoConfig();
+
+        this.currentSoType =
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? SO_TYPE_STANDALONE : SO_TYPE_WITH_PRELOADER;
+        // loadSoConfig();
     }
 
     /**
@@ -114,7 +130,7 @@ public class ApkProcessor {
         // Android 11 (API 30) 及以上：独立版 SO
         // Android 10 (API 29) 及以下：依赖版 SO
         // 不再使用之前保存的 SO 类型，避免在不同 Android 版本设备上选错。
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             currentSoType = SO_TYPE_STANDALONE;
         } else {
             currentSoType = SO_TYPE_WITH_PRELOADER;
@@ -146,8 +162,7 @@ public class ApkProcessor {
     /**
      * 处理 APK（主入口）
      */
-    public void processApk(Uri uri, boolean isCloneMode, String oldPkg, String targetPkg,
-                           String originalFileName, String originalDirectory) throws Exception {
+    public void processApk(Uri uri, boolean isCloneMode, String oldPkg, String targetPkg, String originalFileName, String originalDirectory) throws Exception {
         progressCallback.setIndeterminate(true);
 
         File cacheDir = context.getExternalCacheDir();
@@ -170,14 +185,17 @@ public class ApkProcessor {
             progressCallback.onLog(context.getString(R.string.log_use_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
 
             progressCallback.onLog(context.getString(R.string.log_copying_temp));
-            copyUriToFile(uri, tempApk);
+            FileUtils.copyUriToFile(context, uri, tempApk);
 
             progressCallback.onLog(context.getString(R.string.log_start_repack));
-            injectFileIntoApk(tempApk, moddedApk, oldPkg, targetPkg, isCloneMode);
+
+            injectFileIntoApk(tempApk, oldPkg, targetPkg, isCloneMode);
+            // injectFileIntoApk(tempApk, moddedApk, oldPkg, targetPkg, isCloneMode);
+
 
             progressCallback.onLog(context.getString(R.string.log_signing));
             progressCallback.setIndeterminate(true);
-            signatureManager.signApk(moddedApk, signedApk);
+            signatureManager.signApk(tempApk, signedApk);
 
             String newFileName;
             if (isCloneMode) {
@@ -188,9 +206,8 @@ public class ApkProcessor {
 
             File finalOutputFile = new File(originalDirectory, newFileName);
 
-            if (finalOutputFile.getParentFile() == null
-                    || !finalOutputFile.getParentFile().exists()
-                    || !finalOutputFile.getParentFile().canWrite()) {
+            if (finalOutputFile.getParentFile() == null || !finalOutputFile.getParentFile()
+                    .exists() || !finalOutputFile.getParentFile().canWrite()) {
                 progressCallback.onLog(context.getString(R.string.log_warn_fallback_dir));
                 finalOutputFile =
                         new File(Environment.getExternalStorageDirectory() + "/Download", newFileName);
@@ -222,11 +239,140 @@ public class ApkProcessor {
         }
     }
 
+    private void injectFileIntoApk(File sourceFile, String oldPkg, String targetPkg, boolean needClone) throws Exception {
+        try (ZFile apk = ZFiles.apk(sourceFile, new ZFileOptions())) {
+            HashSet<String> existingDexNames = new HashSet<>();
+            Set<String> staleInjectedDexNames = new HashSet<>();
+            Set<StoredEntry> entries = apk.entries();
+
+            for (StoredEntry entry : entries) {
+                String name = entry.getCentralDirectoryHeader().getName();
+                if (!DexUtils.isDexFile(name)) continue;
+                existingDexNames.add(name);
+                if (DexUtils.isInjectedDex(entry)) staleInjectedDexNames.add(name);
+            }
+
+            boolean isRepack = !staleInjectedDexNames.isEmpty();
+
+            int injectDexIndex = 1;
+            String injectDexName = "classes.dex";
+            while (existingDexNames.contains(injectDexName) && !staleInjectedDexNames.contains(injectDexName)) {
+                injectDexIndex++;
+                injectDexName = "classes" + injectDexIndex + ".dex";
+            }
+
+            if (isRepack) {
+                progressCallback.onLog(context.getString(R.string.log_repack_detected) + staleInjectedDexNames.size() + context.getString(R.string.fmt_unit_pieces));
+            }
+            progressCallback.onLog(context.getString(R.string.log_dex_existing) + existingDexNames.size() + context.getString(R.string.fmt_unit_pieces));
+            progressCallback.onLog(context.getString(R.string.log_dex_assign));
+            progressCallback.onLog("  inject_classes.dex → " + injectDexName);
+
+            int currentEntry = 0;
+            int totalEntries = entries.size();
+
+            boolean manifestPatched = false;
+            boolean arscPatched = false;
+
+            for (StoredEntry entry : entries) {
+                currentEntry++;
+
+                if (currentEntry % 50 == 0)
+                    progressCallback.onProgressUpdate(currentEntry, totalEntries);
+
+                String name = entry.getCentralDirectoryHeader().getName();
+
+                if (DexUtils.isDexFile(name)) {
+                    if (DexUtils.isMainActivityDex(entry)) {
+                        boolean injected = false;
+                        MemoryDataStore dataStore = new MemoryDataStore();
+                        try {
+                            injected = processDex(entry, dataStore);
+                        } catch (Exception e) {
+                            // TODO: 2026/12/13 失败应该停止整个流程而不是写日志记录后忽略
+                            progressCallback.onLog(context.getString(R.string.log_dex_failed) + name + "): " + Log.getStackTraceString(e));
+                        }
+                        if (injected && dataStore.getSize() != 0) {
+                            try (InputStream is = dataStore.readAt(0)) {
+                                apk.add(name, is);
+                            }
+                        }
+                    }
+                }
+
+                if (needClone) {
+                    // TODO: 2026/12/13 重复代码精简
+                    if ("AndroidManifest.xml".equals(name)) {
+                        progressCallback.onLog(entry.getCentralDirectoryHeader().getName());
+                        try (InputStream is = entry.open()) {
+                            progressCallback.onLog(context.getString(R.string.log_modifying_manifest));
+                            byte[] originalBytes = ByteStreams.toByteArray(is);
+
+                            byte[] patchedBytes =
+                                    manifestPatcher.patchBinaryManifest(originalBytes, oldPkg, targetPkg);
+                            try (ByteArrayInputStream pis = new ByteArrayInputStream(patchedBytes)) {
+                                apk.add(name, pis);
+                            }
+                            manifestPatched = true;
+                        }
+                        continue;
+                    }
+                    if ("resources.arsc".equals(name)) {
+                        try (InputStream is = entry.open()) {
+                            progressCallback.onLog(context.getString(R.string.log_modifying_arsc));
+                            byte[] originalBytes = ByteStreams.toByteArray(is);
+                            byte[] patchedBytes =
+                                    manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
+                            try (ByteArrayInputStream pis = new ByteArrayInputStream(patchedBytes)) {
+                                apk.add(name, pis);
+                            }
+                            arscPatched = true;
+                        }
+                    }
+                }
+            }
+
+            if (needClone) {
+                if (!manifestPatched) {
+                    throw new Exception(context.getString(R.string.err_clone_no_manifest) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_apk_structure));
+                }
+                if (!arscPatched) {
+                    throw new Exception(context.getString(R.string.err_clone_no_arsc) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_split_apk));
+                }
+            }
+            progressCallback.onLog(context.getString(R.string.log_injecting_components));
+            String soAssetName;
+            if (currentSoType == SO_TYPE_WITH_PRELOADER) {
+                try (InputStream is = context.getAssets().open("libpreloader.so")) {
+                    apk.add("lib/arm64-v8a/libpreloader.so", is);
+                }
+                soAssetName = "libForceCloseOreUI_with_preloader.so";
+                progressCallback.onLog(context.getString(R.string.log_inject_preloader));
+            } else {
+                soAssetName = "libForceCloseOreUI_standalone.so";
+                progressCallback.onLog(context.getString(R.string.log_inject_standalone));
+            }
+
+            try (InputStream so = context.getAssets()
+                    .open(soAssetName);
+                 InputStream yinghuaji = context.getAssets()
+                         .open("yinghuaji");
+                 InputStream dex = context.getAssets()
+                         .open("inject_classes.dex");) {
+                apk.add("lib/arm64-v8a/libForceCloseOreUI.so", so);
+                apk.add("yinghuaji", yinghuaji);
+                apk.add(injectDexName, dex);
+            }
+            apk.update();
+            progressCallback.onProgressUpdate(totalEntries, totalEntries);
+        }
+    }
+
     /**
      * 注入文件到 APK
      */
-    private void injectFileIntoApk(File sourceFile, File destFile, String oldPkg, String targetPkg, boolean needClone)
-            throws Exception {
+    private void injectFileIntoApk(File sourceFile, File destFile, String oldPkg, String
+            targetPkg, boolean needClone) throws Exception {
         ZipFile zipFile = null;
         ZipOutputStream zos = null;
 
@@ -236,8 +382,8 @@ public class ApkProcessor {
             // 先扫一遍：既要算新 dex 该叫什么名字，
             // 也要找出「上一次打包留下的注入 dex」，那些必须丢掉重建，
             // 否则重打包会出现两份同名类，游戏直接崩。
-            Set<String> existingDexNames = new HashSet<String>();
-            Set<String> staleInjectedDexNames = new HashSet<String>();
+            Set<String> existingDexNames = new HashSet<>();
+            Set<String> staleInjectedDexNames = new HashSet<>();
 
             Enumeration<? extends ZipEntry> scanEntries = zipFile.entries();
             while (scanEntries.hasMoreElements()) {
@@ -256,22 +402,20 @@ public class ApkProcessor {
 
             int injectDexIndex = 1;
             String injectDexName = "classes.dex";
-            while (existingDexNames.contains(injectDexName)
-                    && !staleInjectedDexNames.contains(injectDexName)) {
+            while (existingDexNames.contains(injectDexName) && !staleInjectedDexNames.contains(injectDexName)) {
                 injectDexIndex++;
                 injectDexName = "classes" + injectDexIndex + ".dex";
             }
             // 若首选名字恰好是个旧注入 dex，直接复用那个名字覆盖掉
             if (isRepack) {
-                progressCallback.onLog(context.getString(R.string.log_repack_detected)
-                        + staleInjectedDexNames.size() + context.getString(R.string.fmt_unit_pieces));
+                progressCallback.onLog(context.getString(R.string.log_repack_detected) + staleInjectedDexNames.size() + context.getString(R.string.fmt_unit_pieces));
             }
 
             progressCallback.onLog(context.getString(R.string.log_dex_existing) + existingDexNames.size() + context.getString(R.string.fmt_unit_pieces));
             progressCallback.onLog(context.getString(R.string.log_dex_assign));
             progressCallback.onLog("  inject_classes.dex → " + injectDexName);
 
-            Set<String> overridePaths = new HashSet<String>();
+            Set<String> overridePaths = new HashSet<>();
             overridePaths.add("lib/arm64-v8a/libForceCloseOreUI.so");
             overridePaths.add("yinghuaji");
             overridePaths.add(injectDexName);
@@ -307,14 +451,14 @@ public class ApkProcessor {
                     continue;
                 }
 
-                InputStream is = zipFile.getInputStream(entry);
+                InputStream is = zipFile.getInputStream(entry); // 似乎打开了不必要的流
                 if (is == null) {
                     continue;
                 }
 
                 if (needClone && "AndroidManifest.xml".equals(entryName)) {
                     progressCallback.onLog(context.getString(R.string.log_modifying_manifest));
-                    byte[] originalBytes = Utils.readAllBytes(is);
+                    byte[] originalBytes = ByteStreams.toByteArray(is);
                     is.close();
 
                     byte[] patchedBytes =
@@ -326,7 +470,7 @@ public class ApkProcessor {
 
                 if (needClone && "resources.arsc".equals(entryName)) {
                     progressCallback.onLog(context.getString(R.string.log_modifying_arsc));
-                    byte[] originalBytes = Utils.readAllBytes(is);
+                    byte[] originalBytes = ByteStreams.toByteArray(is);
                     is.close();
 
                     byte[] patchedBytes =
@@ -338,7 +482,7 @@ public class ApkProcessor {
 
                 if (needClone && entryName.endsWith("package-info.xml")) {
                     progressCallback.onLog(context.getString(R.string.log_modifying) + entryName + "...");
-                    byte[] originalBytes = Utils.readAllBytes(is);
+                    byte[] originalBytes = ByteStreams.toByteArray(is);
                     is.close();
 
                     byte[] patchedBytes =
@@ -367,9 +511,9 @@ public class ApkProcessor {
                         progressCallback.onLog(context.getString(R.string.log_dex_failed) + entryName + "): " + Log.getStackTraceString(e));
                     }
 
+                    ZipEntry newEntry = new ZipEntry(entryName);
+                    applyFixedTime(newEntry);
                     if (injected) {
-                        ZipEntry newEntry = new ZipEntry(entryName);
-                        applyFixedTime(newEntry);
                         zos.putNextEntry(newEntry);
                         FileInputStream fisDexOut = new FileInputStream(tempDexOut);
                         Utils.copyStreamToStream(fisDexOut, zos);
@@ -377,8 +521,6 @@ public class ApkProcessor {
                         zos.closeEntry();
                         tempDexOut.delete();
                     } else {
-                        ZipEntry newEntry = new ZipEntry(entryName);
-                        applyFixedTime(newEntry);
                         copyZipEntryAttributes(entry, newEntry);
                         zos.putNextEntry(newEntry);
                         FileInputStream fisDexIn = new FileInputStream(tempDexIn);
@@ -401,14 +543,10 @@ public class ApkProcessor {
 
             if (needClone) {
                 if (!manifestPatched) {
-                    throw new Exception(context.getString(R.string.err_clone_no_manifest)
-                            + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n"
-                            + context.getString(R.string.err_why_apk_structure));
+                    throw new Exception(context.getString(R.string.err_clone_no_manifest) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_apk_structure));
                 }
                 if (!arscPatched) {
-                    throw new Exception(context.getString(R.string.err_clone_no_arsc)
-                            + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n"
-                            + context.getString(R.string.err_why_split_apk));
+                    throw new Exception(context.getString(R.string.err_clone_no_arsc) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_split_apk));
                 }
                 if (!packageInfoFound) {
                     progressCallback.onLog(context.getString(R.string.log_pkginfo_skipped));
@@ -451,8 +589,6 @@ public class ApkProcessor {
 
     /**
      * 处理并检查 DEX 文件
-     */
-    /**
      * 判断某个 dex 是不是「本工具上次注入的那个」。
      *
      * <p>注入 dex 里有一批 {@code dev.yejdhi.loader.*} 类，这是外部加载器
@@ -460,70 +596,125 @@ public class ApkProcessor {
      * 直接把 dex 当字节流搜字符串，比加载解析快得多，也不会因为
      * 版本差异解析失败。
      */
-    /**
-     * 检查 onCreate 的指令里是否已经存在 {@code SoLoader.loadLibrary(Context)}。
-     *
-     * <p>只看引用名，不校验寄存器：我们插入的那条是方法开头第一条指令，
-     * 而游戏本体（第 0 版）没有这个类的调用，命中即视为已注入。
-     */
-    private boolean alreadyInjectedLoadLibrary(List<Instruction> instructions) {
-        for (Instruction instr : instructions) {
-            if (!(instr instanceof ReferenceInstruction)) {
-                continue;
-            }
-    Reference ref =
-                    ((ReferenceInstruction) instr).getReference();
-            if (!(ref instanceof MethodReference)) {
-                continue;
-            }
-            MethodReference mr =
-                    (MethodReference) ref;
-            if ("Lcom/mojang/minecraftpe/SoLoader;".equals(mr.getDefiningClass())
-                    && "loadLibrary".equals(mr.getName())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     private boolean isInjectedDex(ZipFile zipFile, ZipEntry entry) {
-        InputStream is = null;
-        byte[] head = null;
-        try {
-            is = zipFile.getInputStream(entry);
+        try (InputStream is = zipFile.getInputStream(entry)) {
             if (is == null) {
                 return false;
             }
 
             // 流式找 dev.yejdhi.loader 命名空间 —— 这是外部加载器独有的，
             // 游戏本体的 dex 里不会出现，命中即可判定为上次打包的产物。
-            byte[] marker = INJECTED_DEX_MARKER;
             int matched = 0;
             int b;
             while ((b = is.read()) != -1) {
-                if ((byte) b == marker[matched]) {
+                if ((byte) b == INJECTED_DEX_MARKER[matched]) {
                     matched++;
-                    if (matched == marker.length) {
+                    if (matched == INJECTED_DEX_MARKER.length) {
                         return true;
                     }
                 } else {
-                    matched = ((byte) b == marker[0]) ? 1 : 0;
+                    matched = ((byte) b == INJECTED_DEX_MARKER[0]) ? 1 : 0;
                 }
             }
             return false;
         } catch (Exception e) {
             return false;
-        } finally {
-            if (is != null) {
-                try {
-                    is.close();
-                } catch (Exception ignore) {
-                }
-            }
         }
     }
 
-    private boolean processAndCheckDex(File tempIn, File tempOut, String entryName) throws Exception {
+    private boolean processDex(StoredEntry entry, MemoryDataStore rewrittenDexDataStore) throws IOException {
+        boolean isTargetDex = false;
+        try (BufferedInputStream in = new BufferedInputStream(entry.open())) {
+            DexBackedDexFile dexFile = DexBackedDexFile.fromInputStream(null, in);
+
+            for (ClassDef cd : dexFile.getClasses()) {
+                if (cd.getType().equals("Lcom/mojang/minecraftpe/MainActivity;")) {
+                    isTargetDex = true;
+                    break;
+                }
+            }
+            if (!isTargetDex) return false;
+
+            progressCallback.onLog(context.getString(R.string.log_mc_in) + entry.getCentralDirectoryHeader()
+                    .getName() + context.getString(R.string.log_mainactivity_found));
+
+            DexRewriter rewriter = new DexRewriter(new RewriterModule() {
+                @NonNull
+                @Override
+                public Rewriter<Method> getMethodRewriter(@NonNull Rewriters rewriters) {
+                    return new MethodRewriter(rewriters) {
+                        @NonNull
+                        @Override
+                        public Method rewrite(@NonNull Method method) {
+                            if (!method.getDefiningClass()
+                                    .equals("Lcom/mojang/minecraftpe/MainActivity;") || !method.getName()
+                                    .equals("onCreate"))
+                                return super.rewrite(method);
+
+                            MethodImplementation origImpl = method.getImplementation();
+                            if (origImpl != null) {
+                                List<Instruction> instructions = new ArrayList<>();
+                                for (Instruction instr : origImpl.getInstructions()) {
+                                    instructions.add(instr);
+                                }
+                                if (DexUtils.alreadyInjectedLoadLibrary(instructions)) {
+                                    progressCallback.onLog(context.getString(R.string.log_repack_skip_inject));
+                                    return method;
+                                }
+
+                                int regCount = origImpl.getRegisterCount();
+                                int paramRegs = 1;
+                                for (CharSequence type : method.getParameterTypes()) {
+                                    paramRegs +=
+                                            "J".equals(type.toString()) || "D".equals(type.toString()) ? 2 : 1;
+                                }
+                                int p0Reg = regCount - paramRegs;
+
+                                ImmutableMethodReference methodRef =
+                                        new ImmutableMethodReference("Lcom/mojang/minecraftpe/SoLoader;", "loadLibrary", Collections.singletonList("Landroid/content/Context;"), "V");
+
+                                final int CODE_UNIT_SHIFT = 3;
+
+                                Instruction newInstr =
+                                        new ImmutableInstruction35c(Opcode.INVOKE_STATIC, 1, p0Reg, 0, 0, 0, 0, methodRef);
+
+                                instructions.add(0, newInstr);
+
+                                List<TryBlock<? extends ExceptionHandler>> newTryBlocks =
+                                        new ArrayList<>();
+
+                                for (TryBlock<? extends ExceptionHandler> tryBlock : origImpl.getTryBlocks()) {
+                                    List<ExceptionHandler> newHandlers = new ArrayList<>();
+
+                                    for (ExceptionHandler handler : tryBlock.getExceptionHandlers()) {
+                                        newHandlers.add(new ImmutableExceptionHandler(handler.getExceptionType(), handler.getHandlerCodeAddress() + CODE_UNIT_SHIFT));
+                                    }
+
+                                    newTryBlocks.add(new ImmutableTryBlock(tryBlock.getStartCodeAddress() + CODE_UNIT_SHIFT, tryBlock.getCodeUnitCount(), newHandlers));
+                                }
+
+                                List<DebugItem> emptyDebugItems = new ArrayList<>();
+
+                                MethodImplementation newImpl =
+                                        new ImmutableMethodImplementation(regCount, instructions, newTryBlocks, emptyDebugItems);
+
+                                return new ImmutableMethod(method.getDefiningClass(), method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(), method.getAnnotations(), method.getHiddenApiRestrictions(), newImpl);
+                            }
+                            return super.rewrite(method);
+                        }
+                    };
+                }
+            });
+
+            DexFile rewrittenDex = rewriter.getDexFileRewriter().rewrite(dexFile);
+
+            DexPool.writeTo(rewrittenDexDataStore, rewrittenDex);
+        }
+        return true;
+    }
+
+    private boolean processAndCheckDex(File tempIn, File tempOut, String entryName) throws
+            Exception {
         boolean isTargetDex = false;
         DexFile df = DexFileFactory.loadDexFile(tempIn, Opcodes.getDefault());
 
@@ -541,14 +732,16 @@ public class ApkProcessor {
         progressCallback.onLog(context.getString(R.string.log_mc_in) + entryName + context.getString(R.string.log_mainactivity_found));
 
         DexRewriter rewriter = new DexRewriter(new RewriterModule() {
+            @NonNull
             @Override
-            public Rewriter<Method> getMethodRewriter(Rewriters rewriters) {
+            public Rewriter<Method> getMethodRewriter(@NonNull Rewriters rewriters) {
                 return new MethodRewriter(rewriters) {
+                    @NonNull
                     @Override
-                    public Method rewrite(Method method) {
+                    public Method rewrite(@NonNull Method method) {
                         if (method.getDefiningClass()
-                                .equals("Lcom/mojang/minecraftpe/MainActivity;")
-                                && method.getName().equals("onCreate")) {
+                                .equals("Lcom/mojang/minecraftpe/MainActivity;") && method.getName()
+                                .equals("onCreate")) {
 
                             MethodImplementation origImpl = method.getImplementation();
                             if (origImpl != null) {
@@ -560,9 +753,8 @@ public class ApkProcessor {
                                 // 幂等：上一次打包已经插过一次 loadLibrary 的话就别再插。
                                 // 重打包时 classes.dex 还是游戏原包，但 onCreate 可能
                                 // 已经被上一轮改写过了（用户拿打好的包再打一次）。
-                                if (alreadyInjectedLoadLibrary(instructions)) {
-                                    progressCallback.onLog(
-                                            context.getString(R.string.log_repack_skip_inject));
+                                if (DexUtils.alreadyInjectedLoadLibrary(instructions)) {
+                                    progressCallback.onLog(context.getString(R.string.log_repack_skip_inject));
                                     return method;
                                 }
 
@@ -577,64 +769,35 @@ public class ApkProcessor {
                                 }
                                 int p0Reg = regCount - paramRegs;
 
-                                ImmutableMethodReference methodRef = new ImmutableMethodReference(
-                                        "Lcom/mojang/minecraftpe/SoLoader;",
-                                        "loadLibrary",
-                                        Collections.singletonList("Landroid/content/Context;"),
-                                        "V"
-                                );
+                                ImmutableMethodReference methodRef =
+                                        new ImmutableMethodReference("Lcom/mojang/minecraftpe/SoLoader;", "loadLibrary", Collections.singletonList("Landroid/content/Context;"), "V");
 
                                 final int CODE_UNIT_SHIFT = 3;
 
-                                Instruction newInstr = new ImmutableInstruction35c(
-                                        Opcode.INVOKE_STATIC,
-                                        1, p0Reg, 0, 0, 0, 0, methodRef
-                                );
+                                Instruction newInstr =
+                                        new ImmutableInstruction35c(Opcode.INVOKE_STATIC, 1, p0Reg, 0, 0, 0, 0, methodRef);
 
                                 instructions.add(0, newInstr);
 
-                                List<TryBlock<? extends ExceptionHandler>>
-                                        newTryBlocks =
-                                        new ArrayList<TryBlock<? extends ExceptionHandler>>();
+                                List<TryBlock<? extends ExceptionHandler>> newTryBlocks =
+                                        new ArrayList<>();
 
                                 for (TryBlock<? extends ExceptionHandler> tryBlock : origImpl.getTryBlocks()) {
-                                    List<ExceptionHandler> newHandlers =
-                                            new ArrayList<ExceptionHandler>();
+                                    List<ExceptionHandler> newHandlers = new ArrayList<>();
 
                                     for (ExceptionHandler handler : tryBlock.getExceptionHandlers()) {
-                                        newHandlers.add(new ImmutableExceptionHandler(
-                                                handler.getExceptionType(),
-                                                handler.getHandlerCodeAddress() + CODE_UNIT_SHIFT
-                                        ));
+                                        newHandlers.add(new ImmutableExceptionHandler(handler.getExceptionType(), handler.getHandlerCodeAddress() + CODE_UNIT_SHIFT));
                                     }
 
-                                    newTryBlocks.add(new ImmutableTryBlock(
-                                            tryBlock.getStartCodeAddress() + CODE_UNIT_SHIFT,
-                                            tryBlock.getCodeUnitCount(),
-                                            newHandlers
-                                    ));
+                                    newTryBlocks.add(new ImmutableTryBlock(tryBlock.getStartCodeAddress() + CODE_UNIT_SHIFT, tryBlock.getCodeUnitCount(), newHandlers));
                                 }
 
-                                List<DebugItem> emptyDebugItems =
-                                        new ArrayList<DebugItem>();
+                                List<DebugItem> emptyDebugItems = new ArrayList<>();
 
-                                MethodImplementation newImpl = new ImmutableMethodImplementation(
-                                        regCount,
-                                        instructions,
-                                        newTryBlocks,
-                                        emptyDebugItems
-                                );
+                                MethodImplementation newImpl =
+                                        new ImmutableMethodImplementation(regCount, instructions, newTryBlocks, emptyDebugItems);
 
-                                return new ImmutableMethod(
-                                        method.getDefiningClass(),
-                                        method.getName(),
-                                        method.getParameters(),
-                                        method.getReturnType(),
-                                        method.getAccessFlags(),
-                                        method.getAnnotations(),
-                                        method.getHiddenApiRestrictions(),
-                                        newImpl
-                                );
+                                return new ImmutableMethod(method.getDefiningClass(), method.getName(), method.getParameters(), method.getReturnType(), method.getAccessFlags(), method.getAnnotations(), method.getHiddenApiRestrictions(), newImpl);
                             }
                         }
                         return super.rewrite(method);
@@ -661,7 +824,7 @@ public class ApkProcessor {
             applyFixedTime(entry);
 
             if (isSoFile) {
-                byte[] data = Utils.readAllBytes(is);
+                byte[] data = ByteStreams.toByteArray(is);
                 is.close();
 
                 entry.setMethod(ZipEntry.STORED);
@@ -691,13 +854,11 @@ public class ApkProcessor {
         }
     }
 
-    /**
-     * 对齐到 4K
-     */
+
     /**
      * ZipEntry 里真正被写进 ZIP 的 DOS 时间字段
      */
-    private static java.lang.reflect.Field sDosTimeField;
+    private static Field sDosTimeField;
     private static boolean sDosTimeFieldReady;
 
     /**
@@ -739,7 +900,10 @@ public class ApkProcessor {
         entry.setTime(FIXED_EPOCH_MS);
     }
 
-    private void alignTo4K(ZipOutputStream zos) throws Exception {
+    /**
+     * 对齐到 4K
+     */
+    private void alignTo4K(ZipOutputStream zos) {
         try {
             java.lang.reflect.Field writtenField =
                     java.util.zip.DeflaterOutputStream.class.getDeclaredField("written");
@@ -761,8 +925,8 @@ public class ApkProcessor {
     /**
      * 放置修改后的条目
      */
-    private void putModifiedEntry(ZipOutputStream zos, ZipEntry originalEntry, String entryName, byte[] newData)
-            throws Exception {
+    private void putModifiedEntry(ZipOutputStream zos, ZipEntry originalEntry, String entryName,
+                                  byte[] newData) throws Exception {
         ZipEntry newEntry = new ZipEntry(entryName);
         applyFixedTime(newEntry);
 
@@ -792,41 +956,6 @@ public class ApkProcessor {
             newEntry.setSize(original.getSize());
             newEntry.setCompressedSize(original.getSize());
             newEntry.setCrc(original.getCrc());
-        }
-    }
-
-    /**
-     * 从 URI 复制到文件
-     */
-    private void copyUriToFile(Uri uri, File dest) throws Exception {
-        if (uri == null) {
-            throw new Exception(context.getString(R.string.err_io_uri_null));
-        }
-
-        InputStream is = null;
-        try {
-            is = context.getContentResolver().openInputStream(uri);
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_io_open_stream) + uri.toString() + "\n"
-                    + context.getString(R.string.err_reason_alt) + e.getMessage() + "\n"
-                    + context.getString(R.string.err_why_file_gone));
-        }
-
-        if (is == null) {
-            throw new Exception(context.getString(R.string.err_io_empty_stream) + uri.toString());
-        }
-
-        try {
-            FileOutputStream fos = new FileOutputStream(dest);
-            Utils.copyStreamToStream(is, fos);
-            fos.flush();
-            fos.close();
-            is.close();
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_io_copy)
-                    + context.getString(R.string.log_source) + uri.toString() + "\n"
-                    + context.getString(R.string.fmt_target) + dest.getAbsolutePath() + "\n"
-                    + context.getString(R.string.err_reason) + e.getMessage());
         }
     }
 

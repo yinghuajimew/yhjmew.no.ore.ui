@@ -18,10 +18,7 @@ import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -39,14 +36,9 @@ import yhjmew.no.ore.ui.databinding.ActivityMainBinding;
 import yhjmew.no.ore.ui.utils.LanguageUtils;
 import yhjmew.no.ore.ui.utils.Utils;
 
+// TODO: 2026/12/13 深色模式支持 
 @SuppressLint("SetTextI18n")
 public class MainActivity extends AppCompatActivity {
-
-    private TextView tvLogOutput;
-    private ScrollView scrollViewLog;
-    private ProgressBar progressBar;
-    private TextView tvProgressPercent;
-
     private static final int REQUEST_CODE_PERMISSION_STORAGE = 100;
     private static final int REQUEST_CODE_PERMISSION_ALL_FILES = 101;
     private static final int REQUEST_CODE_SELECT_APK = 102;
@@ -94,12 +86,6 @@ public class MainActivity extends AppCompatActivity {
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        Button btnMakeClone = (Button) findViewById(R.id.btn_make_clone);
-        tvLogOutput = (TextView) findViewById(R.id.tv_log_output);
-        scrollViewLog = (ScrollView) findViewById(R.id.scroll_view_log);
-        progressBar = (ProgressBar) findViewById(R.id.progress_bar);
-        tvProgressPercent = (TextView) findViewById(R.id.tv_progress_percent);
-
         signatureManager = new SignatureManager(this);
         packageDetector = new PackageDetector(this);
         apkProcessor =
@@ -122,10 +108,9 @@ public class MainActivity extends AppCompatActivity {
 
         binding.btnSelectMc.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_NORMAL));
 
-        btnMakeClone.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_CLONE));
+        binding.btnMakeClone.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_CLONE));
 
-        Button btnDownloadGame = (Button) findViewById(R.id.btn_download_game);
-        btnDownloadGame.setOnClickListener(v -> showVersionPicker());
+        binding.btnDownloadGame.setOnClickListener(v -> showVersionPicker());
 
         printLog(getString(R.string.log_app_started));
         printLog(getString(R.string.log_current_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
@@ -348,7 +333,7 @@ public class MainActivity extends AppCompatActivity {
             printLog(getString(R.string.err_read_pkg_failed) + Log.getStackTraceString(e));
         }
 
-        if (detectedPkg != null && detectedPkg.length() > 0) {
+        if (detectedPkg != null && !detectedPkg.isEmpty()) {
             currentDetectedPackageName = detectedPkg;
         } else {
             currentDetectedPackageName = DEFAULT_PKG_NAME;
@@ -365,7 +350,7 @@ public class MainActivity extends AppCompatActivity {
             processApkInBackground(apkUri, false,
                     currentDetectedPackageName, currentDetectedPackageName);
         } else if (pickMode == PICK_MODE_CLONE) {
-            if (detectedPkg == null || detectedPkg.length() == 0) {
+            if (detectedPkg == null || detectedPkg.isEmpty()) {
                 printLog(getString(R.string.err_read_apk_pkg));
             } else {
                 printLog(getString(R.string.msg_ask_continue_pkg));
@@ -863,52 +848,49 @@ public class MainActivity extends AppCompatActivity {
         final android.app.AlertDialog settingsDialog = new android.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.btn_settings))
                 .setView(scroll)
-                .setPositiveButton(getString(R.string.btn_ok), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        // ---- 签名 ----
-                        // 自定义那一项已经是按钮了，点它就即时生效；
-                        // 这里只处理两个内置签名。选中「自定义」时 signGroup 是空的，
-                        // getCheckedRadioButtonId() 返回 -1，什么都不做即可。
-                        int selectedSign = signGroup.getCheckedRadioButtonId();
-                        if (selectedSign >= 0) {
-                            signatureManager.setCurrentSignType(selectedSign);
-                            printLog(getString(R.string.log_switched_to)
-                                    + signatureManager.getSignDisplayName(
-                                    signatureManager.getCurrentSignType()));
-                        }
-                        signatureManager.saveSignConfig();
-
-                        // ---- SO ----
-                        int selectedSo = soGroup.getCheckedRadioButtonId();
-                        apkProcessor.setCurrentSoType(selectedSo);
-                        apkProcessor.saveSoConfig();
+                .setPositiveButton(getString(R.string.btn_ok), (dialog, which) -> {
+                    // ---- 签名 ----
+                    // 自定义那一项已经是按钮了，点它就即时生效；
+                    // 这里只处理两个内置签名。选中「自定义」时 signGroup 是空的，
+                    // getCheckedRadioButtonId() 返回 -1，什么都不做即可。
+                    int selectedSign = signGroup.getCheckedRadioButtonId();
+                    if (selectedSign >= 0) {
+                        signatureManager.setCurrentSignType(selectedSign);
                         printLog(getString(R.string.log_switched_to)
-                                + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
-
-                        // ---- 下载线程数 ----
-                        int threads = DownloadConfig.getThreads(MainActivity.this);
-                        if (etCustom.getVisibility() == View.VISIBLE) {
-                            String typed = etCustom.getText().toString().trim();
-                            if (!typed.isEmpty()) {
-                                try {
-                                    threads = Integer.parseInt(typed);
-                                } catch (NumberFormatException ignore) {
-                                }
-                            }
-                        } else {
-                            threads = pickedThreads[0];
-                        }
-                        int clamped = DownloadConfig.clamp(threads);
-                        if (clamped != threads) {
-                            // 越界了要说一声，别默默改成别的数字让人以为设置没生效
-                            printLog(getString(R.string.err_threads_range,
-                                    DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
-                        }
-                        DownloadConfig.setThreads(MainActivity.this, clamped);
-                        printLog(getString(R.string.log_download_threads)
-                                + DownloadConfig.label(DownloadConfig.getThreads(MainActivity.this)));
+                                + signatureManager.getSignDisplayName(
+                                signatureManager.getCurrentSignType()));
                     }
+                    signatureManager.saveSignConfig();
+
+                    // ---- SO ----
+                    int selectedSo = soGroup.getCheckedRadioButtonId();
+                    apkProcessor.setCurrentSoType(selectedSo);
+                    apkProcessor.saveSoConfig();
+                    printLog(getString(R.string.log_switched_to)
+                            + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
+
+                    // ---- 下载线程数 ----
+                    int threads = DownloadConfig.getThreads(MainActivity.this);
+                    if (etCustom.getVisibility() == View.VISIBLE) {
+                        String typed = etCustom.getText().toString().trim();
+                        if (!typed.isEmpty()) {
+                            try {
+                                threads = Integer.parseInt(typed);
+                            } catch (NumberFormatException ignore) {
+                            }
+                        }
+                    } else {
+                        threads = pickedThreads[0];
+                    }
+                    int clamped = DownloadConfig.clamp(threads);
+                    if (clamped != threads) {
+                        // 越界了要说一声，别默默改成别的数字让人以为设置没生效
+                        printLog(getString(R.string.err_threads_range,
+                                DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
+                    }
+                    DownloadConfig.setThreads(MainActivity.this, clamped);
+                    printLog(getString(R.string.log_download_threads)
+                            + DownloadConfig.label(DownloadConfig.getThreads(MainActivity.this)));
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .create();
@@ -1208,8 +1190,6 @@ public class MainActivity extends AppCompatActivity {
                         }
                         printLog(getString(R.string.err_stack_top) + sb);
                     }
-
-                    // e.printStackTrace();
                 });
             }
         }).start();
@@ -1625,26 +1605,28 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateProgressSafe(int progress, int max) {
-        progressBar.setMax(max);
-        progressBar.setProgress(progress);
+        binding.progressBar.setMax(max);
+        binding.progressBar.setProgress(progress);
         if (max > 0) {
             int percent = (int) (((float) progress / (float) max) * 100f);
-            tvProgressPercent.setText(percent + "%");
+            binding.tvProgressPercent.setText(percent + "%");
         }
     }
 
     private void setIndeterminateModeSafe(boolean isIndeterminate) {
-        progressBar.setIndeterminate(isIndeterminate);
+        binding.progressBar.setIndeterminate(isIndeterminate);
         if (isIndeterminate) {
-            tvProgressPercent.setText(getString(R.string.log_reading));
+            binding.tvProgressPercent.setText(getString(R.string.log_reading));
         }
     }
 
     private void printLog(String msg) {
         String time = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
         String logLine = "[" + time + "] " + msg + "\n";
-        tvLogOutput.append(logLine);
-        scrollViewLog.post(() -> scrollViewLog.fullScroll(ScrollView.FOCUS_DOWN));
+        binding.tvLogOutput.append(logLine);
+        // binding.scrollViewLog.post(() -> binding.scrollViewLog.fullScroll(ScrollView.FOCUS_DOWN));
+        binding.scrollViewLog.post(() -> binding.scrollViewLog.smoothScrollTo(0, binding.scrollViewLog.getChildAt(0)
+                .getBottom()));
     }
 
     private void showUpdateDialog(final String newVersion, final List<UpdateManager.DownloadSource> sources, final String changelog, final boolean forceUpdate) {
@@ -1796,7 +1778,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showDownloadProgress() {
-        downloadProgressDialog = new android.app.ProgressDialog(this);
+        downloadProgressDialog = new ProgressDialog(this);
         downloadProgressDialog.setTitle(getString(R.string.log_downloading));
         downloadProgressDialog.setMessage(getString(R.string.log_ready_download));
         downloadProgressDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);

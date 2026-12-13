@@ -104,7 +104,7 @@ public class SignatureManager {
                 keyPassword = "minecraft";
                 ksType = "BKS";
             } else if (currentSignType == SIGN_TYPE_CUSTOM) {
-                if (customSignFilePath == null || customSignFilePath.length() == 0) {
+                if (customSignFilePath == null || customSignFilePath.isEmpty()) {
                     throw new Exception(context.getString(R.string.err_custom_sign_unset));
                 }
 
