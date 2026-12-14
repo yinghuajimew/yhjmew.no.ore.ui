@@ -38,8 +38,9 @@ android {
             signingConfig signingConfigs.mt
         }
         debug {
-            // 临时：关掉优化做对照实验
-            minifyEnabled false
+            optimization {
+                enable = true
+            }
             // ★ 不设 applicationIdSuffix：现有发布流程产出的就是 debug 构建，
             //   包名必须保持 yhjmew.no.ore.ui，否则装上去是另一个应用、覆盖不了旧版。
             //
