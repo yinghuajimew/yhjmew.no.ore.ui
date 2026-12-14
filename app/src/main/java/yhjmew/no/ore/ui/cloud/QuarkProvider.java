@@ -255,7 +255,20 @@ public class QuarkProvider implements CloudProvider {
             throw new CloudException(CloudException.Reason.UNKNOWN, "构造请求失败");
         }
 
-        String text = CloudHttp.postJson(url, body.toString(), shareHeaders(cookie));
+        // 先试游客（不带 cookie），失败再带账号重试。
+        // 夸克的设计是这样：游客能用 stoken 直接下小文件（50MB 以内），
+        // 超过才要求登录。文析助手也是先 guest 再 account。
+        // 用登录 cookie 去调游客路径反而可能拿到 {}
+        String text = CloudHttp.postJson(url, body.toString(), shareHeaders(null));
+        JSONObject probe = CloudHttp.json(text);
+        int probeCode = probe.optInt("code", 0);
+        int probeStatus = probe.optInt("status", 0);
+        boolean needAccount = probeCode == 23018 || probeCode == 31001
+                || probeStatus == 401 || probeStatus == 403
+                || isEmptyData(probe);
+        if (needAccount) {
+            text = CloudHttp.postJson(url, body.toString(), shareHeaders(cookie));
+        }
         JSONObject root = CloudHttp.json(text);
 
         int code = root.optInt("code", 0);
@@ -285,16 +298,25 @@ public class QuarkProvider implements CloudProvider {
 
         JSONObject checked = unwrap(root, session.platform);
 
-        // data 一定是数组，且只有一项
+        // data 可能是数组，也可能是单个对象 —— 服务端两种都出现过。
+        // 按数组硬解会在第二种情况下报「没有返回直链数据」，
+        // 而实际响应里明明有 download_url。
+        JSONObject item = null;
         JSONArray arr = checked.optJSONArray("data");
-        if (arr == null || arr.length() == 0) {
-            throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
-                    "下载接口没有返回直链数据", CloudHttp.snippet(checked.toString()));
+        if (arr != null && arr.length() > 0) {
+            item = arr.optJSONObject(0);
         }
-        JSONObject item = arr.optJSONObject(0);
+        if (item == null) {
+            item = checked.optJSONObject("data");
+        }
+        // unwrap 有时已经把 data.S 提成 checked 本身
+        if (item == null && checked.has("download_url")) {
+            item = checked;
+        }
         if (item == null) {
             throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
-                    "下载接口返回格式异常", CloudHttp.snippet(checked.toString()));
+                    "下载接口没有返回直链数据",
+                    "响应：" + CloudHttp.snippet(root.toString()));
         }
 
         // 返回的 fid 必须是我们请求的那个 —— 对不上说明服务端给错了文件
@@ -358,6 +380,22 @@ public class QuarkProvider implements CloudProvider {
                 + "uc-cloud-drive/1.8.8 Chrome/100.0.4896.160 "
                 + "Electron/18.3.5.16-b62cf9c50d Safari/537.36 "
                 + "Channel/ucpan_other_ch";
+    }
+
+    /**
+     * 响应里没有可用的数据。
+     *
+     * <p>服务端有时返回 HTTP 200 + {@code {}} 或 {@code data:null}，
+     * 这不算成功 —— 拿不到直链。得当成「这条路不行」，换账号重试。
+     */
+    private static boolean isEmptyData(JSONObject root) {
+        JSONObject data = root.optJSONObject("data");
+        if (data == null) {
+            JSONArray arr = root.optJSONArray("data");
+            return arr == null || arr.length() == 0;
+        }
+        JSONArray inner = data.optJSONArray("data");
+        return inner == null || inner.length() == 0;
     }
 
     /** 分享下载请求的头（Origin/Referer 用官网，不用 API 域） */
