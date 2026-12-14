@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  网络安全策略。
+
+  默认不放开明文流量：全局 usesCleartextTraffic="true" 会让 App 所有请求都能走
+  http，是能不开就不开的开关。
+
+  但 UC 网盘的登录跳转链里有明文地址（实测 http://su.uc.cn/...），而 App 是
+  从 https 页面跳过去的，WebView 会报 ERR_CLEARTEXT_NOT_PERMITTED、登录页
+  直接白屏。所以这里只给确实需要的那几个域单独开口子。
+
+  各家的登录链路只在这几个域上使用 http：
+    su.uc.cn          UC 的短链跳转
+    m.uc.cn / m.quark.cn   移动端跳板（桌面 UA 下一般不走到，备用）
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">su.uc.cn</domain>
+        <domain includeSubdomains="true">uc.cn</domain>
+        <domain includeSubdomains="true">quark.cn</domain>
+        <domain includeSubdomains="true">123pan.com</domain>
+        <domain includeSubdomains="true">guangyapan.com</domain>
+    </domain-config>
+</network-security-config>

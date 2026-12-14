@@ -20,22 +20,73 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 
 /**
- * 网盘登录页（全屏）。
+ * 网盘登录页（全屏 WebView，桌面模式）。
  *
- * <p>为什么是全屏 Activity 而不是对话框：最初做成对话框，实测 WebView 高度
- * 被测量成 0，界面上一片空白 —— 对话框是 wrap_content，里面用
- * 「height=0 + weight=1」的 WebView 拿不到可用高度。全屏还顺带解决了
- * 另一个问题：登录过程要跳好几个页面（passport、扫码、验证码），
- * 在对话框里操作太局促。
+ * <p>两个实测踩出来的关键点：
  *
- * <p>登录方式：打开官网让用户正常登录，登录完点「已完成」，我们从
- * CookieManager 取 cookie。不逆向账号密码登录 —— 四家都有加密、验证码和
- * 设备指纹，逆向一遍的失效风险远高于收益。
+ * <p><b>1. 必须用桌面 UA。</b>用手机 UA 打开 quark.cn / guangyapan.com，
+ * 返回的是「立即下载 App」的推广页，根本没有登录入口。这几家的手机端
+ * 都引导去装 App，网页登录只在桌面版提供。UA 取自文析助手的桌面身份池
+ * （Windows + Chrome），它们验证过这个身份能正常出登录框。
+ *
+ * <p><b>2. 只改 UA 不够，还要改 viewport。</b>网站会看 &lt;meta viewport&gt;
+ * 决定按手机还是桌面布局渲染。UA 是桌面但 viewport 还是
+ * {@code width=device-width} 时，页面会挤成一条。所以注入脚本把主文档
+ * 的 viewport 改成 {@code width=1280}，SPA 替换标签时也要能重新生效。
+ *
+ * <p>另外 UC 的登录跳转链里有 {@code http://su.uc.cn/...} 这样的明文地址，
+ * Android 9+ 默认拒绝（ERR_CLEARTEXT_NOT_PERMITTED），需要在 Manifest 里
+ * 为这些域名单独放行，而不是全局开 usesCleartextTraffic。
  */
 public final class CloudLoginActivity extends Activity {
 
     public static final String EXTRA_PLATFORM = "platform";
     public static final String EXTRA_RESULT_COOKIE = "cookie";
+
+    /**
+     * 桌面 UA。
+     *
+     * <p>取自文析助手的 DesktopBrowserUa 池（Windows 10 + Chrome 153）。
+     * 不用手机 UA 的原因见类注释 —— 手机端全是「下载 App」的推广页。
+     */
+    static final String DESKTOP_UA =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    + "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    + "Chrome/153.0.0.0 Safari/537.36";
+
+    /**
+     * 把主文档的 viewport 撑成桌面宽度。
+     *
+     * <p>只对顶层文档生效：嵌套的登录 / 验证码 iframe 应该沿用父页给的尺寸，
+     * 强改会把它撑破。
+     *
+     * <p>用 MutationObserver 而不是只执行一次：这几家都是 SPA，
+     * 路由切换时会把 viewport 标签整个替换掉。
+     */
+    private static final String VIEWPORT_SCRIPT =
+            "(function(){"
+                    + "if(window.top!==window)return;"
+                    + "if(window.__oreuiDesktopViewport)return;"
+                    + "window.__oreuiDesktopViewport=true;"
+                    + "var apply=function(){"
+                    + "  if(!document.head)return;"
+                    + "  var tags=document.head.querySelectorAll('meta[name=viewport]');"
+                    + "  if(!tags.length){"
+                    + "    var m=document.createElement('meta');"
+                    + "    m.name='viewport';document.head.appendChild(m);tags=[m];"
+                    + "  }"
+                    + "  for(var i=0;i<tags.length;i++){"
+                    + "    tags[i].setAttribute('content',"
+                    + "      'width=1280,minimum-scale=0.1,maximum-scale=8,user-scalable=yes');"
+                    + "  }"
+                    + "};"
+                    + "apply();"
+                    + "try{"
+                    + "  new MutationObserver(apply).observe(document.head||document.documentElement,"
+                    + "    {childList:true,subtree:true});"
+                    + "}catch(e){}"
+                    + "document.addEventListener('DOMContentLoaded',apply);"
+                    + "})();";
 
     private WebView web;
     private ProgressBar bar;
@@ -105,7 +156,9 @@ public final class CloudLoginActivity extends Activity {
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
 
-        // ---- WebView：weight=1 撑满剩余空间（全屏 Activity 里这能正常工作）----
+        // ---- WebView ----
+        // 全屏 Activity 里 height=0 + weight=1 能正常拿到高度；
+        // 之前做成对话框时这里会被测量成 0，界面一片空白。
         web = new WebView(this);
         LinearLayout.LayoutParams wlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
@@ -139,20 +192,25 @@ public final class CloudLoginActivity extends Activity {
     private void configureWebView() {
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
-        // 这几家官网都是 SPA，不放行 DOM storage 登录框都渲染不出来
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(false);
-        ws.setLoadWithOverviewMode(true);
-        ws.setUseWideViewPort(true);
-        ws.setBuiltInZoomControls(false);
-        // 手机版页面更容易操作；桌面 UA 在手机上会显示成很窄的布局
-        String ua = ws.getUserAgentString();
-        ws.setUserAgentString(ua.replace("; wv", ""));
 
+        // ★ 桌面 UA —— 手机 UA 打开这几家只会得到「下载 App」的推广页
+        ws.setUserAgentString(DESKTOP_UA);
+
+        // 桌面模式：允许缩放到桌面宽度，而不是按设备宽度排版
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+        ws.setBuiltInZoomControls(false);
+        ws.setDisplayZoomControls(false);
+
+        // 混合内容：这几家的登录跳转里有 http 页（UC 的 su.uc.cn），
+        // 页面本身是 https 但会跳到 http，必须放行 MIXED_CONTENT_ALWAYS_ALLOW
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            // 跳转 passport 登录域时如果禁第三方 cookie，会话会丢
+            ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+            // 跳 passport 登录域时如果禁第三方 cookie，会话会丢
             CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         }
         CookieManager.getInstance().setAcceptCookie(true);
@@ -176,8 +234,19 @@ public final class CloudLoginActivity extends Activity {
             }
 
             @Override
+            public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
+                // 每次导航都重新注入：SPA 路由切换会丢掉之前注入的脚本
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    v.evaluateJavascript(VIEWPORT_SCRIPT, null);
+                }
+            }
+
+            @Override
             public void onPageFinished(WebView v, String url) {
                 bar.setVisibility(View.GONE);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    v.evaluateJavascript(VIEWPORT_SCRIPT, null);
+                }
             }
         });
 
@@ -186,6 +255,11 @@ public final class CloudLoginActivity extends Activity {
             public void onProgressChanged(WebView v, int newProgress) {
                 bar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
                 bar.setProgress(newProgress);
+                // 页面加载过程中可能被 SPA 重排，多注入几次
+                if (newProgress > 50 && newProgress < 100
+                        && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    v.evaluateJavascript(VIEWPORT_SCRIPT, null);
+                }
             }
         });
     }
@@ -209,7 +283,6 @@ public final class CloudLoginActivity extends Activity {
 
     @Override
     public void onBackPressed() {
-        // 站内还能后退就先退页面，退到头再关 Activity
         if (web != null && web.canGoBack()) {
             web.goBack();
             return;
@@ -220,7 +293,6 @@ public final class CloudLoginActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        // WebView 必须显式销毁，否则持有 Activity 造成泄漏
         if (web != null) {
             try {
                 ViewGroup parent = (ViewGroup) web.getParent();
@@ -272,7 +344,7 @@ public final class CloudLoginActivity extends Activity {
     /**
      * 取目标域的 cookie。
      *
-     * <p>{@code getCookie(域名)} 返回的是「适用于该 URL 的 cookie」，可能混进
+     * <p>{@code getCookie(域名)} 返回「适用于该 URL 的 cookie」，可能混进
      * 第三方域（统计、CDN）。按名字去重再拼成一个 Cookie 头 —— 各家服务端
      * 认的就是这个格式，原样存、原样发最稳。
      */
