@@ -1,4 +1,4 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.ui;
 
 import android.app.Activity;
 import android.app.AlertDialog;

@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.ui.DisclaimerDialog;
+
 
 import android.Manifest;
 import android.annotation.SuppressLint;
