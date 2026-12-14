@@ -215,6 +215,15 @@ public final class DownloadManagerDialog {
             }
         }
 
+        // 网盘下载：点「后台」之后要能在这里找回来继续
+        for (Map.Entry<String, yhjmew.no.ore.ui.cloud.CloudDownloader> ce
+                : yhjmew.no.ore.ui.cloud.CloudDownloader.active().entrySet()) {
+            yhjmew.no.ore.ui.cloud.CloudDownloader d = ce.getValue();
+            if (d != null && !d.isFinished()) {
+                versions.add(ce.getKey());
+            }
+        }
+
         // 成品排前面，按修改时间倒序；没有成品（只下了半截）的排后面
         final java.util.Map<String, Long> order = new java.util.HashMap<String, Long>();
         for (File f : apks) {
@@ -240,7 +249,126 @@ public final class DownloadManagerDialog {
         }
     }
 
+    /**
+     * 网盘下载的任务行。
+     *
+     * <p>和游戏版本行分开画 —— 两者共用的只有「有进度、能暂停、能取消」
+     * 这几个概念，数据来源完全不同（一个读 GameDownloader.Task，
+     * 一个读 CloudDownloader）。
+     */
+    private View buildCloudRow(final yhjmew.no.ore.ui.cloud.CloudDownloader d, float dp) {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int vp = (int) (10 * dp);
+        box.setPadding(0, vp, 0, vp);
+
+        // 文件名 + 网盘标记
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tvName = new TextView(activity);
+        tvName.setText(d.taskName());
+        tvName.setTextSize(14f);
+        tvName.setTextColor(Color.BLACK);
+        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(tvName);
+
+        TextView tvPct = new TextView(activity);
+        tvPct.setTextSize(11f);
+        tvPct.setTextColor(Color.parseColor("#1565C0"));
+        tvPct.setText(percentOf(d.lastDownloaded(), d.lastTotal()));
+        head.addView(tvPct);
+        box.addView(head);
+
+        // 进度条
+        ProgressBar pb = new ProgressBar(activity, null,
+                android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setProgress(pctOf(d.lastDownloaded(), d.lastTotal()));
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, (int) (3 * dp));
+        plp.topMargin = (int) (6 * dp);
+        pb.setLayoutParams(plp);
+        box.addView(pb);
+
+        // 状态 + 按钮
+        LinearLayout foot = new LinearLayout(activity);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(0, (int) (6 * dp), 0, 0);
+
+        TextView tvState = new TextView(activity);
+        tvState.setTextSize(11f);
+        tvState.setTextColor(Color.parseColor("#666666"));
+        tvState.setText(d.isPaused()
+                ? activity.getString(R.string.msg_download_paused)
+                : activity.getString(R.string.log_downloading));
+        tvState.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        foot.addView(tvState);
+
+        TextView btnToggle = new TextView(activity);
+        btnToggle.setText(d.isPaused()
+                ? activity.getString(R.string.btn_resume)
+                : activity.getString(R.string.btn_pause));
+        btnToggle.setTextSize(11f);
+        btnToggle.setTextColor(Color.parseColor("#1565C0"));
+        btnToggle.setPadding((int) (10 * dp), 0, (int) (10 * dp), 0);
+        btnToggle.setOnClickListener(v -> {
+            if (d.isPaused()) {
+                d.resume();
+            } else {
+                d.pause();
+            }
+            refresh();
+        });
+        foot.addView(btnToggle);
+
+        TextView btnCancel = new TextView(activity);
+        btnCancel.setText(activity.getString(R.string.btn_cancel_download));
+        btnCancel.setTextSize(11f);
+        btnCancel.setTextColor(Color.parseColor("#C0392B"));
+        btnCancel.setPadding((int) (6 * dp), 0, 0, 0);
+        btnCancel.setOnClickListener(v -> {
+            d.cancel();
+            refresh();
+        });
+        foot.addView(btnCancel);
+
+        box.addView(foot);
+
+        // 分隔线
+        View line = new View(activity);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.topMargin = (int) (10 * dp);
+        line.setLayoutParams(lp);
+        line.setBackgroundColor(Color.parseColor("#E0E0E0"));
+        box.addView(line);
+
+        return box;
+    }
+
+    private static int pctOf(long done, long total) {
+        if (total <= 0) {
+            return 0;
+        }
+        long p = done * 100 / total;
+        return (int) Math.max(0, Math.min(100, p));
+    }
+
+    private static String percentOf(long done, long total) {
+        if (total <= 0) {
+            return "";
+        }
+        return pctOf(done, total) + "%";
+    }
+
     /** 只更新进度数字，不重建视图（每 500ms 跑一次） */
+
     private void updateProgressOnly() {
         if (refreshing) {
             return;
@@ -305,6 +433,13 @@ public final class DownloadManagerDialog {
     }
 
     private View buildRow(final String version, float dp) {
+        // 网盘任务和游戏版本任务是两种东西，分开画
+        yhjmew.no.ore.ui.cloud.CloudDownloader cloud =
+                yhjmew.no.ore.ui.cloud.CloudDownloader.find(version);
+        if (cloud != null) {
+            return buildCloudRow(cloud, dp);
+        }
+
         Row row = new Row();
         row.version = version;
 

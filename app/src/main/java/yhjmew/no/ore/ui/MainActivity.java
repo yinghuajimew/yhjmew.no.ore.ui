@@ -828,6 +828,20 @@ public class MainActivity extends AppCompatActivity {
                             public void onLog(final String message) {
                                 runOnUiThread(() -> printLog(message));
                             }
+
+                            @Override
+                            public void onCancelled() {
+                                runOnUiThread(() -> {
+                                    try {
+                                        dialog.dismiss();
+                                    } catch (Exception ignore) {
+                                    }
+                                    // 取消不是错误：不弹报错框，只打一条日志。
+                                    // 半成品文件已经在 CloudDownloader 里删掉了。
+                                    printLog(getString(R.string.msg_download_cancelled,
+                                            item.entry.name));
+                                });
+                            }
                         }, null);
                 holder[0].download(item.entry, target, 0);
             } catch (Exception e) {

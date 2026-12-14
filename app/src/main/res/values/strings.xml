@@ -499,4 +499,5 @@
     <string name="msg_download_resumed">Resumed %1$s</string>
     <string name="msg_download_background">%1$s continues in background</string>
     <string name="msg_download_cancelled">Cancelled %1$s</string>
+    <string name="msg_download_cancelling">Cancelling…</string>
 </resources>

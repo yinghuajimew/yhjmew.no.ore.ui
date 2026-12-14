@@ -536,4 +536,5 @@
     <string name="msg_download_resumed">繼續下載 %1$s</string>
     <string name="msg_download_background">%1$s 轉到背景繼續</string>
     <string name="msg_download_cancelled">已取消 %1$s</string>
+    <string name="msg_download_cancelling">正在取消…</string>
 </resources>

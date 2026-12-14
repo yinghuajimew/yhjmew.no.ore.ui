@@ -37,6 +37,54 @@ public final class CloudDownloader {
         void onDone(File file);
         void onError(String message);
         void onLog(String message);
+        /** 用户主动取消。不是错误，调用方不要弹报错框。 */
+        void onCancelled();
+    }
+
+    /**
+     * 正在进行的网盘下载，按文件名索引。
+     *
+     * <p>下载列表（DownloadManagerDialog）靠这张表把网盘任务也列出来，
+     * 用户点「后台」之后还能回去继续下。
+     *
+     * <p>为何不复用 GameDownloader 那张表：那边的 Task 语义是「游戏版本
+     * 整包」（versionAll / segments / expectedTotal），网盘这边是「分享里
+     * 的单个文件」。硬塞会让两边都难维护。
+     */
+    private static final java.util.Map<String, CloudDownloader> ACTIVE =
+            java.util.Collections.synchronizedMap(
+                    new java.util.LinkedHashMap<String, CloudDownloader>());
+
+    /** 供下载列表读取的进行中任务快照 */
+    public static java.util.Map<String, CloudDownloader> active() {
+        synchronized (ACTIVE) {
+            return new java.util.LinkedHashMap<String, CloudDownloader>(ACTIVE);
+        }
+    }
+
+    public static CloudDownloader find(String name) {
+        return ACTIVE.get(name);
+    }
+
+    private String taskName;
+    private volatile long lastDownloaded;
+    private volatile long lastTotal;
+    private volatile boolean finished;
+
+    public String taskName() {
+        return taskName;
+    }
+
+    public long lastDownloaded() {
+        return lastDownloaded;
+    }
+
+    public long lastTotal() {
+        return lastTotal;
+    }
+
+    public boolean isFinished() {
+        return finished;
     }
 
     private final Context context;
@@ -51,6 +99,12 @@ public final class CloudDownloader {
 
     public interface Relink {
         DownloadTarget get() throws CloudException;
+    }
+
+    private void onCancelled() {
+        if (callback != null) {
+            callback.onCancelled();
+        }
     }
 
     /** 暂停下载：已开的连接跑完当前这一批就不再发新请求 */
@@ -99,6 +153,9 @@ public final class CloudDownloader {
             throw new Exception("无法创建下载目录");
         }
         final File out = new File(dir, safeName(entry.name));
+        // 注册进活动表，下载列表才能看到它
+        this.taskName = out.getName();
+        ACTIVE.put(taskName, this);
 
         final AtomicBoolean stop = new AtomicBoolean(false);
         final AtomicReference<Exception> err = new AtomicReference<Exception>();
@@ -234,8 +291,12 @@ public final class CloudDownloader {
                 sum += done[i].get();
             }
             long now = System.currentTimeMillis();
-            if (callback != null && now - lastTick > 500) {
-                callback.onProgress(sum, totalFinal);
+            if (now - lastTick > 500) {
+                lastDownloaded = sum;
+                lastTotal = totalFinal;
+                if (callback != null) {
+                    callback.onProgress(sum, totalFinal);
+                }
                 lastTick = now;
             }
             if (latch.getCount() == 0) {
@@ -246,6 +307,17 @@ public final class CloudDownloader {
             }
         }
         latch.await(3, TimeUnit.SECONDS);
+
+        // 用户取消：删掉半成品，静默退出。
+        // 以前会继续往下走 merge，而 merge 看到 cancel 标志就返回 false，
+        // 于是弹一个「合并失败」—— 明明是用户主动取消，不是错误。
+        if (cancelled) {
+            cleanup(parts);
+            finished = true;
+            ACTIVE.remove(taskName);
+            onCancelled();
+            return;
+        }
 
         Exception failure = err.get();
         if (failure != null) {
@@ -281,6 +353,8 @@ public final class CloudDownloader {
             }
         }
 
+        finished = true;
+        ACTIVE.remove(taskName);
         if (callback != null) {
             callback.onDone(out);
         }
