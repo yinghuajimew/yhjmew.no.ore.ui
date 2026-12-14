@@ -44,7 +44,7 @@ import android.widget.TextView;
  * 画进 Bitmap 之后，用户只能照着屏幕上看到的逐字敲，或者用语音输入 ——
  * 这正是这一关想要的效果：让人真的动一次手，而不是无脑点过去。
  */
-final class DisclaimerDialog {
+public final class DisclaimerDialog {
 
     /** 必须停留的秒数 */
     private static final int READ_SECONDS = 10;
@@ -57,7 +57,7 @@ final class DisclaimerDialog {
     }
 
     /** 用户之前勾过「不再展示」吗 */
-    static boolean isAccepted(Activity activity) {
+    public static boolean isAccepted(Activity activity) {
         return prefs(activity).getBoolean(KEY_ACCEPTED, false);
     }
 
@@ -71,7 +71,7 @@ final class DisclaimerDialog {
      *
      * @param onAccepted 读满、打对确认文字、点了确定之后才执行；取消则不执行
      */
-    static void showIfNeeded(final Activity activity, final Runnable onAccepted) {
+    public static void showIfNeeded(final Activity activity, final Runnable onAccepted) {
         if (isAccepted(activity)) {
             onAccepted.run();
             return;
@@ -80,7 +80,7 @@ final class DisclaimerDialog {
     }
 
     /** 无条件弹（设置里「重新查看」用） */
-    static void show(final Activity activity, final Runnable onAccepted) {
+    public static void show(final Activity activity, final Runnable onAccepted) {
         final float dp = activity.getResources().getDisplayMetrics().density;
         final int pad = (int) (20 * dp);
 
