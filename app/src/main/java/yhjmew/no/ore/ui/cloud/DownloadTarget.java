@@ -14,13 +14,36 @@ public final class DownloadTarget {
     public final String url;
     public final long expiresAt;
     private final java.util.Map<String, String> headers;
+    /** 来源网盘，null 表示未知（老代码路径） */
+    public final CloudLink.Platform platform;
 
     public DownloadTarget(String url, long expiresAt, java.util.Map<String, String> headers) {
+        this(url, expiresAt, headers, null);
+    }
+
+    public DownloadTarget(String url, long expiresAt, java.util.Map<String, String> headers,
+                          CloudLink.Platform platform) {
         this.url = url;
         this.expiresAt = expiresAt;
         this.headers = headers == null
                 ? new java.util.HashMap<String, String>()
                 : new java.util.HashMap<String, String>(headers);
+        this.platform = platform;
+    }
+
+    /**
+     * 是不是夸克系（夸克 / UC）。
+     *
+     * <p>这两家的 CDN 对单连接限速都很凶（实测约 5MB/s），只能靠堆并发
+     * 数解决，所以分片要切得更细。
+     */
+    public boolean isQuarkFamily() {
+        return platform == CloudLink.Platform.QUARK || platform == CloudLink.Platform.UC;
+    }
+
+    /** 123 网盘：同样按细分片处理 */
+    public boolean isPan123() {
+        return platform == CloudLink.Platform.PAN123;
     }
 
     public java.util.Map<String, String> headers() {

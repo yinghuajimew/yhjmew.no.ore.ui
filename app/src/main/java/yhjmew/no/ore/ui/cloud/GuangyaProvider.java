@@ -214,7 +214,7 @@ public final class GuangyaProvider implements CloudProvider {
         Map<String, String> dlHeaders = new HashMap<String, String>();
         dlHeaders.put("User-Agent", UA);
         dlHeaders.put("Referer", WEB + "/");
-        return new DownloadTarget(url, 0, dlHeaders);
+        return new DownloadTarget(url, 0, dlHeaders, link.platform);
     }
 
     private static String firstNonEmpty(JSONObject o, String... keys) {

@@ -27,19 +27,25 @@ public final class DownloadConfig {
     private static final String KEY_CLOUD_THREADS = "cloud_threads"; // 网盘直链
     private static final String KEY_MAX_TASKS = "max_tasks";
 
-    /** OpenList 那种不限速链路：4 段足够，再多只增加握手开销 */
-    public static final int DEFAULT_THREADS = 4;
+    /**
+     * 通用链路默认 8 段。
+     *
+     * <p>OpenList / 普通直链不像网盘那样按连接限速，但也没有理由只开 4 ——
+     * 实测 8 段比 4 段快，再多收益就平了。上限放到 64，让愿意调的人有空间。
+     */
+    public static final int DEFAULT_THREADS = 8;
     public static final int MIN_THREADS = 1;
-    public static final int MAX_THREADS = 16;
+    public static final int MAX_THREADS = 64;
 
     /**
-     * 网盘直链默认 32 段。
+     * 网盘直链默认 128 段。
      *
-     * <p>文析助手用 64，但它主要在 PC 上跑。Android 上一个 700MB 的包
-     * 切 32 段已经能把常见 CDN 的单连接限速摊薄到可接受，再多收益递减，
-     * 而线程栈和 socket 数量的代价是实打实的。
+     * <p>夸克/UC 的 CDN 对**单个连接**限速到 5MB/s 左右，堆并发是唯一
+     * 有效的办法 —— 文析助手对夸克直链默认直接给 512 连接，实测能到
+     * 20MB/s 以上。用户实测 512 并发在真机上也不崩，所以分片数不设上限，
+     * 给个 128 当默认，想更快自己往上调。
      */
-    public static final int DEFAULT_CLOUD_THREADS = 32;
+    public static final int DEFAULT_CLOUD_THREADS = 128;
     public static final int MIN_CLOUD_THREADS = 1;
     /**
      * 网盘分片数没有上限。
@@ -51,15 +57,18 @@ public final class DownloadConfig {
     public static final int NO_CLOUD_THREADS_LIMIT = 0;
 
     /** 通用链路的预设档位（设置界面用） */
-    public static final int[] PRESETS = {1, 2, 4, 8, 16};
+    public static final int[] PRESETS = {8, 16, 32, 64};
 
     /** 网盘链路的预设档位 */
-    public static final int[] CLOUD_PRESETS = {8, 16, 32, 64, 128};
+    public static final int[] CLOUD_PRESETS = {128, 256, 512, 768, 1024};
 
     /** 同时下载的文件数 */
-    public static final int DEFAULT_MAX_TASKS = 3;
+    public static final int DEFAULT_MAX_TASKS = 4;
     public static final int MIN_MAX_TASKS = 1;
-    public static final int MAX_MAX_TASKS = 8;
+    public static final int MAX_MAX_TASKS = 12;
+
+    /** 同时下载数量的预设档位 */
+    public static final int[] TASK_PRESETS = {1, 2, 4, 6, 8, 12};
 
     private DownloadConfig() {
     }

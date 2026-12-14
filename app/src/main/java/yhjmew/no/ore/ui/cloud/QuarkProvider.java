@@ -385,7 +385,7 @@ public class QuarkProvider implements CloudProvider {
         if (cookie != null && !cookie.isEmpty()) {
             dlHeaders.put("Cookie", cookie);
         }
-        return new DownloadTarget(direct, 0, dlHeaders);
+        return new DownloadTarget(direct, 0, dlHeaders, session.platform);
     }
 
     /**

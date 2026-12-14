@@ -191,8 +191,19 @@ public final class CloudDownloader {
         final java.util.Map<String, String> dlHeaders = target.headers();
         SegmentIo.Probe probe = SegmentIo.probe(target.url, ua(target), dlHeaders, hook, cancel);
         long total = probe.total > 0 ? probe.total : entry.size;
+
+        // 每段的最小字节数。分得太细没有收益（每个请求都要重新握手、
+        // 走一遍 TCP 慢启动），分得太粗又浪费并发。
+        //
+        // 夸克/UC 取 64KB：它们的 CDN 对单个连接限速很凶（实测 5MB/s 左右），
+        // 唯一的办法是堆并发数，所以宁可切细一点换取更多并行连接
+        // （文析助手对夸克直链默认就是 512 连接）。其它家给 256KB。
+        long minSpan = (target.isQuarkFamily() || target.isPan123())
+                ? 64L * 1024
+                : 256L * 1024;
+
         int segs = (probe.ranges && total > 0)
-                ? Math.min(segsWanted, (int) Math.max(1, total / (256 * 1024)))
+                ? Math.min(segsWanted, (int) Math.max(1, total / minSpan))
                 : 1;
         if (segs < 1) {
             segs = 1;

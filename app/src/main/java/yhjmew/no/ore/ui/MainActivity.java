@@ -1083,7 +1083,7 @@ public class MainActivity extends AppCompatActivity {
         addPickerSection(container, density,
                 getString(R.string.title_max_tasks),
                 getString(R.string.msg_max_tasks_hint),
-                new int[]{1, 2, 3, 4, 6, 8},
+                DownloadConfig.TASK_PRESETS,
                 DownloadConfig.MIN_MAX_TASKS, DownloadConfig.MAX_MAX_TASKS,
                 DownloadConfig.getMaxTasks(this),
                 value -> DownloadConfig.setMaxTasks(MainActivity.this, value));
