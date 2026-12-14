@@ -604,7 +604,12 @@ public class MainActivity extends AppCompatActivity {
                     tag = "";
                     break;
             }
-            labels[i] = m.displayName() + "  ·  " + tag;
+            // 名字本身已经说明是网盘时就不再缀「· 网盘」——
+            //「UC 网盘 · 网盘」这种读起来很蠢
+            String name = m.displayName();
+            boolean redundant = name.contains("网盘") || name.contains("云盘")
+                    || name.contains("OneDrive");
+            labels[i] = (tag.isEmpty() || redundant) ? name : name + "  ·  " + tag;
         }
 
         new android.app.AlertDialog.Builder(this)

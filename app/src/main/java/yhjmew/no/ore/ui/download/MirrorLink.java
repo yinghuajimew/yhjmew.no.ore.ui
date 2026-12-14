@@ -54,11 +54,27 @@ public final class MirrorLink {
     }
 
     /** 能用来提示用户的名字，比如「夸克网盘」「OneDrive」 */
+    /**
+     * 界面上显示的名字。
+     *
+     * <p>优先用版本源给的**原始键名**，而不是平台的通用名。
+     *
+     * <p>原因：同一个网盘可以出现多条。上游的 link 里就有
+     * {@code 夸克网盘} 和 {@code 夸克网盘(原OneDrive_365)} 两组，
+     * 都解析成 CloudLink.Platform.QUARK 的话，界面上会并排出现两个
+     * 一模一样的「夸克网盘」，用户完全不知道该点哪个。
+     *
+     * <p>原始键名自带来历（「原OneDrive_365」说明这是从 OneDrive 迁过去的
+     * 那份），对用户是有用的信息，不该丢。
+     */
     public String displayName() {
+        if (providerName != null && !providerName.isEmpty()) {
+            return providerName;
+        }
         if (cloudLink != null) {
             return cloudLink.platform.label;
         }
-        return providerName == null || providerName.isEmpty() ? "镜像" : providerName;
+        return "镜像";
     }
 
     /**
@@ -117,6 +133,8 @@ public final class MirrorLink {
             }
         }
 
+        // OpenList 那种中转链路放最后：它要先过一层服务器解析，
+        // 比网盘直链慢，也更容易挂。网盘镜像排前面。
         out.addAll(openList);
         return out;
     }
