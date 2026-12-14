@@ -39,10 +39,15 @@ public final class CloudShareDialog {
     private final Activity activity;
     private final CloudLink link;
     private final OnDownload onDownload;
-    private CloudLoginDialog loginDialog;
+    private final OnNeedLogin onNeedLogin;
 
     public interface OnDownload {
         void onDownload(ShareItem item);
+    }
+
+    /** 需要登录时回调，由调用方启动登录页并在成功后重开本对话框 */
+    public interface OnNeedLogin {
+        void onNeedLogin(CloudLink.Platform platform, CloudLink shareLink);
     }
 
     /** 选中要下载的东西 */
@@ -60,9 +65,15 @@ public final class CloudShareDialog {
     }
 
     public CloudShareDialog(Activity activity, CloudLink link, OnDownload onDownload) {
+        this(activity, link, onDownload, null);
+    }
+
+    public CloudShareDialog(Activity activity, CloudLink link, OnDownload onDownload,
+                            OnNeedLogin onNeedLogin) {
         this.activity = activity;
         this.link = link;
         this.onDownload = onDownload;
+        this.onNeedLogin = onNeedLogin;
     }
 
     /** 开始解析并弹窗 */
@@ -207,22 +218,17 @@ public final class CloudShareDialog {
                 .show();
     }
 
+    /**
+     * 引导去登录。
+     *
+     * <p>登录页是独立 Activity（{@link CloudLoginActivity}），它返回的结果只会
+     * 送到 startActivityForResult 的调用方。这里没法自己收，所以交给
+     * 构造时传进来的 onNeedLogin 回调，由调用方启动登录并在成功后重来一次。
+     */
     private void startLogin(CloudLink.Platform platform) {
-        if (loginDialog != null) {
-            return;
+        if (onNeedLogin != null) {
+            onNeedLogin.onNeedLogin(platform, link);
         }
-        loginDialog = new CloudLoginDialog(activity, platform,
-                CloudMirrorResolver.store(), new CloudLoginDialog.OnCookie() {
-            @Override
-            public void onCookie(String cookie) {
-                loginDialog = null;
-                if (cookie != null && !cookie.isEmpty()) {
-                    // 登录成功：重来一次，这次能拿到直链
-                    show();
-                }
-            }
-        });
-        loginDialog.show();
     }
 
     // ---------------------------------------------------------------- 列表

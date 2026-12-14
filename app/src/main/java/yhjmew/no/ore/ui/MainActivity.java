@@ -58,6 +58,12 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_SELECT_APK = 102;
     private static final int REQUEST_CODE_SELECT_SIGN_FILE = 103;
 
+    /** 正在等哪一家的登录结果；登录页回来后据此刷新设置界面 */
+    private yhjmew.no.ore.ui.cloud.CloudLink.Platform pendingLoginPlatform;
+
+    /** 因需要登录而中断的分享；登录成功后重开它 */
+    private yhjmew.no.ore.ui.cloud.CloudLink pendingShareLink;
+
     private static final int PICK_MODE_NONE = 0;
     private static final int PICK_MODE_NORMAL = 1;
     private static final int PICK_MODE_CLONE = 2;
@@ -259,6 +265,30 @@ public class MainActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) {
                 printLog(getString(R.string.msg_perm_granted_retry));
             }
+            return;
+        }
+
+        if (requestCode == yhjmew.no.ore.ui.cloud.CloudLoginDialog.REQUEST_LOGIN) {
+            final String cookie = yhjmew.no.ore.ui.cloud.CloudLoginDialog
+                    .cookieFrom(requestCode, resultCode, data);
+            if (cookie != null && pendingLoginPlatform != null) {
+                printLog(getString(R.string.log_cloud_logged_in,
+                        pendingLoginPlatform.label));
+                if (pendingShareLink != null) {
+                    // 是下载途中被登录拦下的：重开那个分享，这次能拿到直链。
+                    // 不自动替他选文件 —— 列表里可能有多个候选，让他自己确认。
+                    final yhjmew.no.ore.ui.cloud.CloudLink reopen = pendingShareLink;
+                    pendingShareLink = null;
+                    new yhjmew.no.ore.ui.cloud.CloudShareDialog(this, reopen,
+                            item -> downloadPickedCloudItem(item), this::onCloudNeedLogin)
+                            .show();
+                } else {
+                    // 从设置页进来的：刷新状态让「未登录 → 已登录」立刻反映出来
+                    showSettingsDialog();
+                }
+            }
+            pendingShareLink = null;
+            pendingLoginPlatform = null;
             return;
         }
 
@@ -583,30 +613,10 @@ public class MainActivity extends AppCompatActivity {
 
     /** 用指定的镜像解析并下载 */
     private void downloadFromMirror(final VersionRepo.Entry entry, final MirrorLink mirror) {
-        // 网盘分享：走文件选择界面，用户能先看到里面有哪些文件（还有 .apks
-        // 之类的不可用项已经排除了），比自动选第一个更可靠。
         if (mirror.kind == MirrorLink.Kind.CLOUD) {
-            new yhjmew.no.ore.ui.cloud.CloudShareDialog(this, mirror.cloudLink, item -> {
-                // 选中文件 → 解析直链 → 交给分片下载器
-                printLog(getString(R.string.msg_searching) + entry.versionAll);
-                new Thread(() -> {
-                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.Target t =
-                            yhjmew.no.ore.ui.cloud.CloudMirrorResolver.resolveTarget(
-                                    item.session, item.entry);
-                    runOnUiThread(() -> {
-                        if (!t.ok()) {
-                            if (t.needsLogin()) {
-                                showErrorDialog(getString(R.string.err_cloud_need_login),
-                                        t.error);
-                            } else {
-                                showErrorDialog(getString(R.string.err_no_download_link), t.error);
-                            }
-                            return;
-                        }
-                        startCloudDownload(item, t.target);
-                    });
-                }).start();
-            }).show();
+            // 网盘分享：走文件选择界面。用户能先看到里面有哪些文件
+            // （.apks 之类的不可用项已经在展开阶段排除了），比自动选第一个可靠。
+            openCloudShare(mirror.cloudLink);
             return;
         }
 
@@ -631,6 +641,43 @@ public class MainActivity extends AppCompatActivity {
                         String.valueOf(e.getMessage())));
             }
         }).start();
+    }
+
+    /** 打开网盘分享的文件选择界面 */
+    private void openCloudShare(yhjmew.no.ore.ui.cloud.CloudLink link) {
+        new yhjmew.no.ore.ui.cloud.CloudShareDialog(this, link,
+                item -> downloadPickedCloudItem(item),
+                this::onCloudNeedLogin).show();
+    }
+
+    /** 用户在网盘分享里选好了文件 → 取直链 → 下载 */
+    private void downloadPickedCloudItem(
+            final yhjmew.no.ore.ui.cloud.CloudShareDialog.ShareItem item) {
+        printLog(getString(R.string.msg_searching) + item.entry.name);
+        new Thread(() -> {
+            final yhjmew.no.ore.ui.cloud.CloudMirrorResolver.Target t =
+                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.resolveTarget(
+                            item.session, item.entry);
+            runOnUiThread(() -> {
+                if (!t.ok()) {
+                    if (t.needsLogin()) {
+                        showErrorDialog(getString(R.string.err_cloud_need_login), t.error);
+                    } else {
+                        showErrorDialog(getString(R.string.err_no_download_link), t.error);
+                    }
+                    return;
+                }
+                startCloudDownload(item, t.target);
+            });
+        }).start();
+    }
+
+    /** 下载途中发现需要登录：记住分享，登录成功后重开 */
+    private void onCloudNeedLogin(yhjmew.no.ore.ui.cloud.CloudLink.Platform platform,
+                                  yhjmew.no.ore.ui.cloud.CloudLink shareLink) {
+        pendingShareLink = shareLink;
+        pendingLoginPlatform = platform;
+        yhjmew.no.ore.ui.cloud.CloudLoginDialog.start(this, platform);
     }
 
     /** 网盘直链下载：用 CloudDownloader（分片数走网盘那一档设置） */
@@ -978,15 +1025,10 @@ public class MainActivity extends AppCompatActivity {
                                     .setNegativeButton(getString(R.string.btn_cancel), null)
                                     .show();
                         } else {
-                            new yhjmew.no.ore.ui.cloud.CloudLoginDialog(
-                                    MainActivity.this, p,
-                                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.store(),
-                                    cookie -> {
-                                        if (cookie != null && !cookie.isEmpty()) {
-                                            printLog(getString(R.string.log_cloud_logged_in, p.label));
-                                            showSettingsDialog();
-                                        }
-                                    }).show();
+                            // 全屏 WebView 登录页，结果在 onActivityResult 里回到
+                            // pendingLoginPlatform
+                            pendingLoginPlatform = p;
+                            yhjmew.no.ore.ui.cloud.CloudLoginDialog.start(MainActivity.this, p);
                         }
                     }));
         }

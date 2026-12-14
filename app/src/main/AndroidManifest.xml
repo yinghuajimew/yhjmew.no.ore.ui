@@ -29,6 +29,15 @@
             </intent-filter>
         </activity>
 
+        <!-- 网盘登录页：全屏 WebView，登录完回传 cookie。
+             用 Activity 而不是对话框 —— 对话框是 wrap_content，
+             里面 weight=1 的 WebView 会被测量成 0 高度，界面一片空白。 -->
+        <activity
+            android:name=".cloud.CloudLoginActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- 通知栏展开后的「暂停 / 继续」按钮落在它上面 -->
         <receiver
             android:name=".download.DownloadActionReceiver"
