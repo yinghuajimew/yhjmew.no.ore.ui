@@ -288,9 +288,6 @@ public final class CloudLoginActivity extends Activity {
                 tvHint.setTextColor(Color.parseColor("#C0392B"));
                 return;
             }
-                tvHint.setTextColor(Color.parseColor("#C0392B"));
-                return;
-            }
         }
 
         CredentialStore store = CloudMirrorResolver.store();
