@@ -256,17 +256,35 @@ public class QuarkProvider implements CloudProvider {
         }
 
         // 先试游客（不带 cookie），失败再带账号重试。
-        // 夸克的设计是这样：游客能用 stoken 直接下小文件（50MB 以内），
-        // 超过才要求登录。文析助手也是先 guest 再 account。
-        // 用登录 cookie 去调游客路径反而可能拿到 {}
-        String text = CloudHttp.postJson(url, body.toString(), shareHeaders(null));
-        JSONObject probe = CloudHttp.json(text);
-        int probeCode = probe.optInt("code", 0);
-        int probeStatus = probe.optInt("status", 0);
-        boolean needAccount = probeCode == 23018 || probeCode == 31001
-                || probeStatus == 401 || probeStatus == 403
-                || isEmptyData(probe);
-        if (needAccount) {
+        //
+        // 夸克的设计：游客能用 stoken 下小文件，超过 50MB 才要求登录。
+        // 但实测游客请求返回的是 401 / 「pc web guest only allows single
+        // image」—— APK 一律要登录。
+        //
+        // ★ 这里必须 try/catch：CloudHttp 遇到 401 是直接抛异常的，
+        //   不 catch 的话游客那一步的 401 会冒泡到界面，用户看到
+        //   「登录状态无效或已过期」却不知道那是游客请求的错误，
+        //   账号重试的代码一行都不会执行。这个 bug 让之前每次
+        //   重登都显示 401，跟登录状态完全无关。
+        String text = null;
+        try {
+            text = CloudHttp.postJson(url, body.toString(), shareHeaders(null));
+            JSONObject probe = CloudHttp.json(text);
+            int probeCode = probe.optInt("code", 0);
+            int probeStatus = probe.optInt("status", 0);
+            boolean usable = probeCode == 0 && probeStatus == 200 && !isEmptyData(probe);
+            if (!usable) {
+                text = null;
+            }
+        } catch (CloudException guestFailed) {
+            // 游客被拒是预期内的，不是错误 —— 带着账号再试一次
+            text = null;
+        }
+        if (text == null) {
+            if (cookie == null || cookie.isEmpty()) {
+                throw new CloudException(CloudException.Reason.LOGIN_REQUIRED,
+                        "取下载地址需要登录" + session.platform.label);
+            }
             text = CloudHttp.postJson(url, body.toString(), shareHeaders(cookie));
         }
         JSONObject root = CloudHttp.json(text);
