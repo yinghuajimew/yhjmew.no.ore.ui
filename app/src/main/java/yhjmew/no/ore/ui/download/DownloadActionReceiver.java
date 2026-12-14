@@ -4,6 +4,8 @@ import yhjmew.no.ore.ui.MainActivity;
 import yhjmew.no.ore.ui.R;
 
 
+
+
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;

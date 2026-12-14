@@ -1,6 +1,10 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.apk;
 
+import yhjmew.no.ore.ui.R;
 import yhjmew.no.ore.ui.utils.Utils;
+
+
+
 
 import android.content.Context;
 import android.content.SharedPreferences;

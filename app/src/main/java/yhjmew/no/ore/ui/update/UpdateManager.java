@@ -1,7 +1,11 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.update;
 
+import yhjmew.no.ore.ui.R;
 import yhjmew.no.ore.ui.download.DownloadConfig;
 import yhjmew.no.ore.ui.download.SegmentIo;
+
+
+
 
 
 import android.app.Activity;

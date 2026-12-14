@@ -1,10 +1,12 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.apk;
 
-import yhjmew.no.ore.ui.apk.ManifestPatcher;
-import yhjmew.no.ore.ui.apk.SignatureManager;
+import yhjmew.no.ore.ui.R;
 import yhjmew.no.ore.ui.utils.DexUtils;
 import yhjmew.no.ore.ui.utils.FileUtils;
 import yhjmew.no.ore.ui.utils.Utils;
+
+
+
 
 
 import android.content.Context;

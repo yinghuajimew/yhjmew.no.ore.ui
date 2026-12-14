@@ -3,6 +3,8 @@ package yhjmew.no.ore.ui.download;
 import yhjmew.no.ore.ui.R;
 
 
+
+
 import android.content.Context;
 import android.content.SharedPreferences;
 
