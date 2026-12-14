@@ -480,4 +480,10 @@
     <string name="btn_cloud_logout">退出登录</string>
     <string name="log_cloud_logged_in">已登录 %1$s</string>
     <string name="log_cloud_logged_out">已退出 %1$s</string>
+    <string name="mirror_kind_cloud">网盘</string>
+    <string name="mirror_kind_openlist">中转</string>
+    <string name="mirror_kind_direct">直链</string>
+    <string name="title_pick_mirror">选择下载来源 · %1$s</string>
+    <string name="err_cloud_need_login">需要登录</string>
+    <string name="msg_downloading">正在下载…</string>
 </resources>

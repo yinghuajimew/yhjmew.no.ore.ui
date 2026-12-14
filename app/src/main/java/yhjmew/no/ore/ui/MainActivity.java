@@ -528,22 +528,6 @@ public class MainActivity extends AppCompatActivity {
             printLog(getString(R.string.err_open_fm_failed) + Log.getStackTraceString(e));
         }
     }
-
-    /**
-     * 统一的设置面板：签名 + SO 放在同一个对话框里。
-     *
-     * <p>以前是两个独立按钮，用户想同时改签名和 SO 得点两次、关两次。
-     * 现在一次打开、一次确定，两边的选择一起落盘。
-     *
-     * <p>用 ScrollView 包一层：小屏 + 大字号时两个 RadioGroup 加说明文字
-     * 会超出屏幕，不包就点不到下面的选项。
-     */
-    /**
-     * 打开版本选择器。
-     *
-     * <p>选好版本后走这里：先解析 OneDrive 中转链接拿到直链，
-     * 再交给下载器。下完不自动装，交给用户决定。
-     */
     private void showVersionPicker() {
         // 下载要写到公共 Download 目录，先把权限要了。
         // 用户在设置里点「允许」回来之后 onActivityResult 会走到，
@@ -551,33 +535,171 @@ public class MainActivity extends AppCompatActivity {
         checkAndRequestPermissions();
 
         new VersionPickerDialog(this, entry -> {
-            if (MirrorLink.of(entry).isEmpty()) {
+            java.util.List<MirrorLink> mirrors = MirrorLink.of(entry);
+            if (mirrors.isEmpty()) {
                 printLog(getString(R.string.err_no_download_link));
                 return;
             }
-            printLog(getString(R.string.msg_searching) + entry.versionAll);
-            new Thread(() -> {
-                try {
-                    // 上游的 link 字段可能给的是夸克 / 123 / UC 的分享链接，
-                    // 也可能仍是 OneDrive 的 OpenList slug —— 交给 resolveAny 逐条试
-                    final String direct = VersionRepo.resolveAny(entry, new VersionRepo.ProgressLog() {
-                        @Override
-                        public void log(final String message) {
-                            runOnUiThread(() -> printLog(message));
-                        }
-                    });
-                    runOnUiThread(() -> {
-                        // 先弹出下载页再开始，否则 refresh() 时 list 还是 null
-                        new DownloadManagerDialog(MainActivity.this)
-                                .showAndDownload(entry.versionAll, direct,
-                                        entry.estimatedTotalBytes());
-                    });
-                } catch (Exception e) {
-                    runOnUiThread(() -> showErrorDialog(getString(R.string.err_no_download_link),
-                            String.valueOf(e.getMessage())));
-                }
-            }).start();
+            // 有多条镜像时先让用户选 —— 各家速度差很多，而且网盘下载要登录，
+            // 用户可能只登了其中一家。不替他猜。
+            if (mirrors.size() > 1) {
+                pickMirrorThenDownload(entry, mirrors);
+            } else {
+                downloadFromMirror(entry, mirrors.get(0));
+            }
         }).show();
+    }
+
+    /** 列出可用的下载途径，选一个再下 */
+    private void pickMirrorThenDownload(final VersionRepo.Entry entry,
+                                        final java.util.List<MirrorLink> mirrors) {
+        final String[] labels = new String[mirrors.size()];
+        for (int i = 0; i < mirrors.size(); i++) {
+            MirrorLink m = mirrors.get(i);
+            String tag;
+            switch (m.kind) {
+                case CLOUD:
+                    tag = getString(R.string.mirror_kind_cloud);
+                    break;
+                case OPENLIST:
+                    tag = getString(R.string.mirror_kind_openlist);
+                    break;
+                case DIRECT:
+                    tag = getString(R.string.mirror_kind_direct);
+                    break;
+                default:
+                    tag = "";
+                    break;
+            }
+            labels[i] = m.displayName() + "  ·  " + tag;
+        }
+
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.title_pick_mirror, entry.versionAll))
+                .setItems(labels, (d, which) -> downloadFromMirror(entry, mirrors.get(which)))
+                .setNegativeButton(getString(R.string.btn_cancel), null)
+                .show();
+    }
+
+    /** 用指定的镜像解析并下载 */
+    private void downloadFromMirror(final VersionRepo.Entry entry, final MirrorLink mirror) {
+        // 网盘分享：走文件选择界面，用户能先看到里面有哪些文件（还有 .apks
+        // 之类的不可用项已经排除了），比自动选第一个更可靠。
+        if (mirror.kind == MirrorLink.Kind.CLOUD) {
+            new yhjmew.no.ore.ui.cloud.CloudShareDialog(this, mirror.cloudLink, item -> {
+                // 选中文件 → 解析直链 → 交给分片下载器
+                printLog(getString(R.string.msg_searching) + entry.versionAll);
+                new Thread(() -> {
+                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.Target t =
+                            yhjmew.no.ore.ui.cloud.CloudMirrorResolver.resolveTarget(
+                                    item.session, item.entry);
+                    runOnUiThread(() -> {
+                        if (!t.ok()) {
+                            if (t.needsLogin()) {
+                                showErrorDialog(getString(R.string.err_cloud_need_login),
+                                        t.error);
+                            } else {
+                                showErrorDialog(getString(R.string.err_no_download_link), t.error);
+                            }
+                            return;
+                        }
+                        startCloudDownload(item, t.target);
+                    });
+                }).start();
+            }).show();
+            return;
+        }
+
+        // 直链 / OpenList：沿用原有流程
+        printLog(getString(R.string.msg_searching) + entry.versionAll);
+        new Thread(() -> {
+            try {
+                final String direct;
+                if (mirror.kind == MirrorLink.Kind.DIRECT) {
+                    direct = mirror.value;
+                } else {
+                    direct = VersionRepo.resolveDirectLink(mirror.value);
+                }
+                runOnUiThread(() -> {
+                    // 先弹出下载页再开始，否则 refresh() 时 list 还是 null
+                    new DownloadManagerDialog(MainActivity.this)
+                            .showAndDownload(entry.versionAll, direct,
+                                    entry.estimatedTotalBytes());
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> showErrorDialog(getString(R.string.err_no_download_link),
+                        String.valueOf(e.getMessage())));
+            }
+        }).start();
+    }
+
+    /** 网盘直链下载：用 CloudDownloader（分片数走网盘那一档设置） */
+    private void startCloudDownload(final yhjmew.no.ore.ui.cloud.CloudShareDialog.ShareItem item,
+                                    final yhjmew.no.ore.ui.cloud.DownloadTarget target) {
+        final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
+        pd.setTitle(item.entry.name);
+        pd.setMessage(getString(R.string.msg_downloading));
+        pd.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        pd.setMax(100);
+        pd.setCancelable(false);
+        pd.show();
+
+        new Thread(() -> {
+            try {
+                yhjmew.no.ore.ui.cloud.CloudDownloader dl =
+                        new yhjmew.no.ore.ui.cloud.CloudDownloader(this,
+                                new yhjmew.no.ore.ui.cloud.CloudDownloader.Callback() {
+                                    @Override
+                                    public void onProgress(long downloaded, long total) {
+                                        if (total <= 0) {
+                                            return;
+                                        }
+                                        final int pct = (int) (downloaded * 100 / total);
+                                        runOnUiThread(() -> pd.setProgress(pct));
+                                    }
+
+                                    @Override
+                                    public void onDone(final java.io.File file) {
+                                        runOnUiThread(() -> {
+                                            try {
+                                                pd.dismiss();
+                                            } catch (Exception ignore) {
+                                            }
+                                            printLog(getString(R.string.log_download_ok)
+                                                    + file.getAbsolutePath());
+                                        });
+                                    }
+
+                                    @Override
+                                    public void onError(final String message) {
+                                        runOnUiThread(() -> {
+                                            try {
+                                                pd.dismiss();
+                                            } catch (Exception ignore) {
+                                            }
+                                            showErrorDialog(
+                                                    getString(R.string.err_download_failed),
+                                                    message);
+                                        });
+                                    }
+
+                                    @Override
+                                    public void onLog(String message) {
+                                        runOnUiThread(() -> printLog(message));
+                                    }
+                                }, null);
+                dl.download(item.entry, target, 0);
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    try {
+                        pd.dismiss();
+                    } catch (Exception ignore) {
+                    }
+                    showErrorDialog(getString(R.string.err_download_failed),
+                            String.valueOf(e.getMessage()));
+                });
+            }
+        }).start();
     }
 
     /**

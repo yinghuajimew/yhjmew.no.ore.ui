@@ -480,4 +480,10 @@
     <string name="btn_cloud_logout">Sign out</string>
     <string name="log_cloud_logged_in">Signed in to %1$s</string>
     <string name="log_cloud_logged_out">Signed out of %1$s</string>
+    <string name="mirror_kind_cloud">Cloud drive</string>
+    <string name="mirror_kind_openlist">Relay</string>
+    <string name="mirror_kind_direct">Direct link</string>
+    <string name="title_pick_mirror">Choose download source · %1$s</string>
+    <string name="err_cloud_need_login">Sign-in required</string>
+    <string name="msg_downloading">Downloading…</string>
 </resources>

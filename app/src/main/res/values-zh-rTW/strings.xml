@@ -517,4 +517,10 @@
     <string name="btn_cloud_logout">登出登入</string>
     <string name="log_cloud_logged_in">已登入 %1$s</string>
     <string name="log_cloud_logged_out">已登出 %1$s</string>
+    <string name="mirror_kind_cloud">網盤</string>
+    <string name="mirror_kind_openlist">中轉</string>
+    <string name="mirror_kind_direct">直連</string>
+    <string name="title_pick_mirror">選擇下載來源 · %1$s</string>
+    <string name="err_cloud_need_login">需要登入</string>
+    <string name="msg_downloading">正在下載…</string>
 </resources>
