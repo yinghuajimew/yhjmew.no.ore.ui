@@ -1,49 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#FFFFFF">
+    android:layout_height="match_parent">
 
     <!-- 右上角按钮组 -->
-    <LinearLayout
-        android:id="@+id/top_buttons"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentRight="true"
-        android:layout_alignParentTop="true"
-        android:layout_margin="16dp"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/btn_about"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_black_border"
-            android:paddingLeft="12dp"
-            android:paddingTop="6dp"
-            android:paddingRight="12dp"
-            android:paddingBottom="6dp"
-            android:text="@string/btn_about"
-            android:textColor="#000000"
-            android:textSize="14sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <TextView
-            android:id="@+id/btn_settings"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_black_border"
-            android:paddingLeft="12dp"
-            android:paddingTop="6dp"
-            android:paddingRight="12dp"
-            android:paddingBottom="6dp"
-            android:text="@string/btn_settings"
-            android:textColor="#000000"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-    </LinearLayout>
 
     <!-- 原本居中的所有内容 -->
     <LinearLayout
@@ -62,8 +22,8 @@
             android:layout_width="300dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:orientation="horizontal"
-            android:layout_marginBottom="10dp">
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal">
 
             <!-- 左半边留白，把下载按钮挤到右边 -->
             <View
@@ -74,14 +34,15 @@
             <Button
                 android:id="@+id/btn_download_game"
                 android:layout_width="0dp"
-                android:layout_weight="1"
                 android:layout_height="wrap_content"
+                android:layout_marginLeft="5dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_black_border"
+                android:clickable="true"
                 android:text="@string/btn_download_game"
                 android:textColor="#000000"
                 android:textSize="15sp"
-                android:textStyle="bold"
-                android:layout_marginLeft="5dp" />
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- 第二行：普通处理 / 共存处理，各占一半 -->
@@ -89,32 +50,32 @@
             android:layout_width="300dp"
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
-            android:orientation="horizontal"
-            android:layout_marginBottom="20dp">
+            android:layout_marginBottom="20dp"
+            android:orientation="horizontal">
 
             <Button
                 android:id="@+id/btn_select_mc"
                 android:layout_width="0dp"
-                android:layout_weight="1"
                 android:layout_height="wrap_content"
+                android:layout_marginRight="5dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_black_border"
                 android:text="@string/btn_normal_processing"
                 android:textColor="#000000"
                 android:textSize="15sp"
-                android:textStyle="bold"
-                android:layout_marginRight="5dp" />
+                android:textStyle="bold" />
 
             <Button
                 android:id="@+id/btn_make_clone"
                 android:layout_width="0dp"
-                android:layout_weight="1"
                 android:layout_height="wrap_content"
+                android:layout_marginLeft="5dp"
+                android:layout_weight="1"
                 android:background="@drawable/bg_black_border"
                 android:text="@string/btn_coexistence_processing"
                 android:textColor="#000000"
                 android:textSize="15sp"
-                android:textStyle="bold"
-                android:layout_marginLeft="5dp" />
+                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- 进度百分比文本 -->
@@ -144,8 +105,8 @@
             android:layout_width="300dp"
             android:layout_height="300dp"
             android:background="@drawable/bg_black_border"
-            android:padding="8dp"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:padding="8dp">
 
             <ScrollView
                 android:id="@+id/scroll_view_log"
@@ -158,8 +119,8 @@
                     android:layout_height="wrap_content"
                     android:text="@string/log_output_ready"
                     android:textColor="#000000"
-                    android:textSize="13sp"
-                    android:textIsSelectable="true" />
+                    android:textIsSelectable="true"
+                    android:textSize="13sp" />
             </ScrollView>
         </LinearLayout>
 

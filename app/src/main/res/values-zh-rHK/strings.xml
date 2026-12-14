@@ -2,7 +2,7 @@
 <resources>
 
     <!-- ==================== 应用信息 ==================== -->
-    <string name="app_name">去 oreUI 打包</string>
+    <string name="app_name">去 OreUI 打包</string>
 
     <!-- ==================== 按钮 / 可点击项 ==================== -->
     <string name="btn_ok">確定</string>

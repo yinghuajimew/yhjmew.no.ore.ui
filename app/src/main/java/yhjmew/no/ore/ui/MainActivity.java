@@ -1,8 +1,11 @@
 package yhjmew.no.ore.ui;
 
+
 import android.Manifest;
-import android.app.Activity;
+import android.annotation.SuppressLint;
+import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -11,28 +14,31 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
+import android.util.Log;
+import android.view.Menu;
+import android.view.MenuItem;
 import android.view.View;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.ProgressBar;
-import android.widget.ScrollView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
 
 import java.io.File;
-import java.util.List;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
-public class MainActivity extends Activity {
+import yhjmew.no.ore.ui.databinding.ActivityMainBinding;
+import yhjmew.no.ore.ui.utils.LanguageUtils;
+import yhjmew.no.ore.ui.utils.Utils;
 
-    private Button btnSelectMc;
-    private Button btnMakeClone;
-    private TextView tvLogOutput;
-    private ScrollView scrollViewLog;
-    private ProgressBar progressBar;
-    private TextView tvProgressPercent;
-
+// TODO: 2026/12/13 深色模式支持 
+@SuppressLint("SetTextI18n")
+public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_PERMISSION_STORAGE = 100;
     private static final int REQUEST_CODE_PERMISSION_ALL_FILES = 101;
     private static final int REQUEST_CODE_SELECT_APK = 102;
@@ -42,7 +48,9 @@ public class MainActivity extends Activity {
     private static final int PICK_MODE_NORMAL = 1;
     private static final int PICK_MODE_CLONE = 2;
 
-    /** 通知栏「继续」失败时带上它，让应用自己打开下载页 */
+    /**
+     * 通知栏「继续」失败时带上它，让应用自己打开下载页
+     */
     static final String EXTRA_OPEN_DOWNLOADS = "yhjmew.no.ore.ui.OPEN_DOWNLOADS";
 
     private static final String DEFAULT_PKG_NAME = "com.mojang.minecraftpe";
@@ -51,107 +59,58 @@ public class MainActivity extends Activity {
     private int currentPickMode = PICK_MODE_NONE;
 
     private String originalFileName = "minecraft.apk";
-    private String originalDirectory = Environment.getExternalStorageDirectory().getAbsolutePath() + "/Download";
+    private String originalDirectory =
+            Environment.getExternalStorageDirectory().getAbsolutePath() + "/Download";
 
     private String currentDetectedPackageName = DEFAULT_PKG_NAME;
-    private int currentCloneMaxLength = Math.min(DEFAULT_PKG_NAME.length(), SO_PKG_MAX_LENGTH);
+    private int currentCloneMaxLength = DEFAULT_PKG_NAME.length();
 
-    /** 设置弹窗里「自定义签名」按钮的刷新器；弹窗关掉后置空 */
+    /**
+     * 设置弹窗里「自定义签名」按钮的刷新器；弹窗关掉后置空
+     */
     private Runnable refreshCustomSignLabel;
 
     private SignatureManager signatureManager;
     private PackageDetector packageDetector;
     private ApkProcessor apkProcessor;
     private UpdateManager updateManager;
-    private android.app.ProgressDialog downloadProgressDialog;
+    private ProgressDialog downloadProgressDialog;
     private File pendingInstallApk = null;
+
+    private ActivityMainBinding binding;
+
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        // 语言必须在 super.onCreate 与 setContentView 之前套用，
-        // 否则已经 inflate 出来的控件还带着旧语言的文本。
-        AppLocale.apply(this);
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.main);
-
-        btnSelectMc = (Button) findViewById(R.id.btn_select_mc);
-        btnMakeClone = (Button) findViewById(R.id.btn_make_clone);
-        tvLogOutput = (TextView) findViewById(R.id.tv_log_output);
-        scrollViewLog = (ScrollView) findViewById(R.id.scroll_view_log);
-        progressBar = (ProgressBar) findViewById(R.id.progress_bar);
-        tvProgressPercent = (TextView) findViewById(R.id.tv_progress_percent);
+        binding = ActivityMainBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         signatureManager = new SignatureManager(this);
         packageDetector = new PackageDetector(this);
-        apkProcessor = new ApkProcessor(this, signatureManager, new ApkProcessor.ProgressCallback() {
-            @Override
-            public void onProgressUpdate(final int current, final int max) {
-                runOnUiThread(new Runnable() {
+        apkProcessor =
+                new ApkProcessor(this, signatureManager, new ApkProcessor.ProgressCallback() {
                     @Override
-                    public void run() {
-                        updateProgressSafe(current, max);
+                    public void onProgressUpdate(final int current, final int max) {
+                        runOnUiThread(() -> updateProgressSafe(current, max));
+                    }
+
+                    @Override
+                    public void onLog(final String message) {
+                        runOnUiThread(() -> printLog(message));
+                    }
+
+                    @Override
+                    public void setIndeterminate(final boolean isIndeterminate) {
+                        runOnUiThread(() -> setIndeterminateModeSafe(isIndeterminate));
                     }
                 });
-            }
 
-            @Override
-            public void onLog(final String message) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        updateLogSafe(message);
-                    }
-                });
-            }
+        binding.btnSelectMc.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_NORMAL));
 
-            @Override
-            public void setIndeterminate(final boolean isIndeterminate) {
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        setIndeterminateModeSafe(isIndeterminate);
-                    }
-                });
-            }
-        });
+        binding.btnMakeClone.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_CLONE));
 
-        btnSelectMc.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startWithDisclaimer(PICK_MODE_NORMAL);
-            }
-        });
-
-        btnMakeClone.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                startWithDisclaimer(PICK_MODE_CLONE);
-            }
-        });
-
-        View btnAbout = findViewById(R.id.btn_about);
-        btnAbout.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showAboutDialog();
-            }
-        });
-
-        Button btnDownloadGame = (Button) findViewById(R.id.btn_download_game);
-        btnDownloadGame.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showVersionPicker();
-            }
-        });
-
-        TextView btnSettings = (TextView) findViewById(R.id.btn_settings);
-        btnSettings.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                showSettingsDialog();
-            }
-        });
+        binding.btnDownloadGame.setOnClickListener(v -> showVersionPicker());
 
         printLog(getString(R.string.log_app_started));
         printLog(getString(R.string.log_current_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
@@ -166,7 +125,8 @@ public class MainActivity extends Activity {
         updateManager.cleanupOldApks(currentAppVersion());
 
         // 检查自动更新设置
-        android.content.SharedPreferences prefs = getSharedPreferences("UpdateConfig", MODE_PRIVATE);
+        SharedPreferences prefs =
+                getSharedPreferences("UpdateConfig", MODE_PRIVATE);
         boolean autoUpdateEnabled = prefs.getBoolean("auto_update_enabled", true);
 
         if (autoUpdateEnabled) {
@@ -180,14 +140,18 @@ public class MainActivity extends Activity {
         showPendingInstallHintIfAny();
     }
 
-    /** 确保 UpdateManager 已创建（它是懒加载的，多处要用） */
+    /**
+     * 确保 UpdateManager 已创建（它是懒加载的，多处要用）
+     */
     private void ensureUpdateManager() {
         if (updateManager == null) {
             updateManager = new UpdateManager(this);
         }
     }
 
-    /** 当前应用的 versionName，用作「哪些下载包已经过时」的判断依据 */
+    /**
+     * 当前应用的 versionName，用作「哪些下载包已经过时」的判断依据
+     */
     private String currentAppVersion() {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
@@ -204,7 +168,7 @@ public class MainActivity extends Activity {
      */
     private void showPendingInstallHintIfAny() {
         ensureUpdateManager();
-        final java.util.List<File> pending = updateManager.findPendingApks();
+        final List<File> pending = updateManager.findPendingApks();
         if (pending.isEmpty()) {
             return;
         }
@@ -218,23 +182,13 @@ public class MainActivity extends Activity {
         }
 
         printLog(getString(R.string.log_pending_apk_found) + ver);
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                new android.app.AlertDialog.Builder(MainActivity.this)
-                        .setTitle(getString(R.string.title_pending_install))
-                        .setMessage(getString(R.string.msg_pending_install, ver))
-                        .setPositiveButton(getString(R.string.btn_install_now),
-                                new android.content.DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(android.content.DialogInterface d, int w) {
-                                        updateManager.installApk(apk);
-                                    }
-                                })
-                        .setNegativeButton(getString(R.string.btn_install_later), null)
-                        .show();
-            }
-        });
+        runOnUiThread(() -> new android.app.AlertDialog.Builder(MainActivity.this)
+                .setTitle(getString(R.string.title_pending_install))
+                .setMessage(getString(R.string.msg_pending_install, ver))
+                .setPositiveButton(getString(R.string.btn_install_now),
+                        (d, w) -> updateManager.installApk(apk))
+                .setNegativeButton(getString(R.string.btn_install_later), null)
+                .show());
     }
 
     @Override
@@ -244,7 +198,9 @@ public class MainActivity extends Activity {
         openDownloadsIfAsked(intent);
     }
 
-    /** 通知栏真的把用户丢回来时，直接把下载页开着 */
+    /**
+     * 通知栏真的把用户丢回来时，直接把下载页开着
+     */
     private void openDownloadsIfAsked(Intent intent) {
         if (intent == null || !intent.getBooleanExtra(EXTRA_OPEN_DOWNLOADS, false)) {
             return;
@@ -253,7 +209,9 @@ public class MainActivity extends Activity {
         showDownloadManager();
     }
 
-    /** 打开下载管理页（主页和版本列表都能进来） */
+    /**
+     * 打开下载管理页（主页和版本列表都能进来）
+     */
     void showDownloadManager() {
         new DownloadManagerDialog(this).show();
     }
@@ -317,7 +275,7 @@ public class MainActivity extends Activity {
                             signatureManager.setCustomSignFilePath(cachedPath);
                             printLog(getString(R.string.log_sign_file_cached) + cachedPath);
                         } catch (Exception e) {
-                            printLog(getString(R.string.err_cache_sign_failed) + Utils.getFullStackTrace(e));
+                            printLog(getString(R.string.err_cache_sign_failed) + Log.getStackTraceString(e));
                             return;
                         }
                     }
@@ -327,7 +285,7 @@ public class MainActivity extends Activity {
                         signatureManager.setCustomSignFilePath(cachedPath);
                         printLog(getString(R.string.log_sign_file_cached) + cachedPath);
                     } catch (Exception e) {
-                        printLog(getString(R.string.err_cache_sign_failed) + Utils.getFullStackTrace(e));
+                        printLog(getString(R.string.err_cache_sign_failed) + Log.getStackTraceString(e));
                         return;
                     }
                 }
@@ -372,10 +330,10 @@ public class MainActivity extends Activity {
         try {
             detectedPkg = packageDetector.detectPackageNameFromApkUri(apkUri);
         } catch (Exception e) {
-            printLog(getString(R.string.err_read_pkg_failed) + Utils.getFullStackTrace(e));
+            printLog(getString(R.string.err_read_pkg_failed) + Log.getStackTraceString(e));
         }
 
-        if (detectedPkg != null && detectedPkg.length() > 0) {
+        if (detectedPkg != null && !detectedPkg.isEmpty()) {
             currentDetectedPackageName = detectedPkg;
         } else {
             currentDetectedPackageName = DEFAULT_PKG_NAME;
@@ -392,7 +350,7 @@ public class MainActivity extends Activity {
             processApkInBackground(apkUri, false,
                     currentDetectedPackageName, currentDetectedPackageName);
         } else if (pickMode == PICK_MODE_CLONE) {
-            if (detectedPkg == null || detectedPkg.length() == 0) {
+            if (detectedPkg == null || detectedPkg.isEmpty()) {
                 printLog(getString(R.string.err_read_apk_pkg));
             } else {
                 printLog(getString(R.string.msg_ask_continue_pkg));
@@ -415,16 +373,13 @@ public class MainActivity extends Activity {
         }
 
         // 从下载页点「处理」也是一键打包，同样要先过免责说明
-        DisclaimerDialog.showIfNeeded(this, new Runnable() {
-            @Override
-            public void run() {
-                if (!ensureStoragePermission()) {
-                    return;
-                }
-                final Uri uri = Uri.fromFile(apkFile);
-                resolveOriginalFileInfo(uri);
-                prepareAndProcess(uri, cloneMode ? PICK_MODE_CLONE : PICK_MODE_NORMAL);
+        DisclaimerDialog.showIfNeeded(this, () -> {
+            if (!checkAndRequestPermissions()) {
+                return;
             }
+            final Uri uri = Uri.fromFile(apkFile);
+            resolveOriginalFileInfo(uri);
+            prepareAndProcess(uri, cloneMode ? PICK_MODE_CLONE : PICK_MODE_NORMAL);
         });
     }
 
@@ -491,15 +446,12 @@ public class MainActivity extends Activity {
      * 他只会不耐烦地点确定。
      */
     private void startWithDisclaimer(final int pickMode) {
-        DisclaimerDialog.showIfNeeded(this, new Runnable() {
-            @Override
-            public void run() {
-                if (!checkAndRequestPermissions()) {
-                    return;
-                }
-                currentPickMode = pickMode;
-                openFilePicker();
+        DisclaimerDialog.showIfNeeded(this, () -> {
+            if (!checkAndRequestPermissions()) {
+                return;
             }
+            currentPickMode = pickMode;
+            openFilePicker();
         });
     }
 
@@ -509,16 +461,15 @@ public class MainActivity extends Activity {
      * <p>下载页选完模式后要先确认这一步，再关掉自己 ——
      * 否则关完才发现没权限，用户得重头再点一遍。
      */
-    boolean ensureStoragePermission() {
-        return checkAndRequestPermissions();
-    }
 
-    private boolean checkAndRequestPermissions() {
+
+    boolean checkAndRequestPermissions() {
         if (Build.VERSION.SDK_INT >= 30) {
             if (!Environment.isExternalStorageManager()) {
                 printLog(getString(R.string.msg_need_all_files));
                 try {
-                    Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                    Intent intent =
+                            new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
                     intent.setData(Uri.parse("package:" + getPackageName()));
                     startActivityForResult(intent, REQUEST_CODE_PERMISSION_ALL_FILES);
                 } catch (Exception e) {
@@ -529,9 +480,9 @@ public class MainActivity extends Activity {
             }
             return true;
         } else {
-            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+            if (ActivityCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
                 printLog(getString(R.string.msg_need_storage));
-                requestPermissions(new String[]{
+                ActivityCompat.requestPermissions(this, new String[]{
                         Manifest.permission.READ_EXTERNAL_STORAGE,
                         Manifest.permission.WRITE_EXTERNAL_STORAGE
                 }, REQUEST_CODE_PERMISSION_STORAGE);
@@ -556,7 +507,7 @@ public class MainActivity extends Activity {
         try {
             startActivityForResult(intent, REQUEST_CODE_SELECT_APK);
         } catch (Exception e) {
-            printLog(getString(R.string.err_open_fm_failed) + Utils.getFullStackTrace(e));
+            printLog(getString(R.string.err_open_fm_failed) + Log.getStackTraceString(e));
         }
     }
 
@@ -581,41 +532,27 @@ public class MainActivity extends Activity {
         // 那时再点一次「下载游戏」就行；这里不强求一次到位。
         checkAndRequestPermissions();
 
-        new VersionPickerDialog(this, new VersionPickerDialog.OnPickListener() {
-            @Override
-            public void onDownloadRequested(final VersionRepo.Entry entry) {
-                final String slug = VersionRepo.oneDriveSlug(entry);
-                if (slug == null) {
-                    printLog(getString(R.string.err_no_onedrive_link_hint));
-                    return;
-                }
-                printLog(getString(R.string.msg_searching) + entry.versionAll);
-                new Thread(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            final String direct = VersionRepo.resolveDirectLink(slug);
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    // 先弹出下载页再开始，否则 refresh() 时 list 还是 null
-                                    new DownloadManagerDialog(MainActivity.this)
-                                            .showAndDownload(entry.versionAll, direct,
-                                                    entry.estimatedTotalBytes());
-                                }
-                            });
-                        } catch (Exception e) {
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    showErrorDialog(getString(R.string.err_no_download_link),
-                                            String.valueOf(e.getMessage()));
-                                }
-                            });
-                        }
-                    }
-                }).start();
+        new VersionPickerDialog(this, entry -> {
+            final String slug = VersionRepo.oneDriveSlug(entry);
+            if (slug == null) {
+                printLog(getString(R.string.err_no_onedrive_link_hint));
+                return;
             }
+            printLog(getString(R.string.msg_searching) + entry.versionAll);
+            new Thread(() -> {
+                try {
+                    final String direct = VersionRepo.resolveDirectLink(slug);
+                    runOnUiThread(() -> {
+                        // 先弹出下载页再开始，否则 refresh() 时 list 还是 null
+                        new DownloadManagerDialog(MainActivity.this)
+                                .showAndDownload(entry.versionAll, direct,
+                                        entry.estimatedTotalBytes());
+                    });
+                } catch (Exception e) {
+                    runOnUiThread(() -> showErrorDialog(getString(R.string.err_no_download_link),
+                            String.valueOf(e.getMessage())));
+                }
+            }).start();
         }).show();
     }
 
@@ -670,57 +607,51 @@ public class MainActivity extends Activity {
         tvCustomSign.setLayoutParams(signBtnLp);
         container.addView(tvCustomSign);
 
-        final Runnable refreshCustomSignLabel = new Runnable() {
-            @Override
-            public void run() {
-                String path = signatureManager.getCustomSignFilePath();
-                boolean has = path != null && path.length() > 0;
-                boolean active = signatureManager.getCurrentSignType()
-                        == SignatureManager.SIGN_TYPE_CUSTOM;
-                tvCustomSign.setText(has
-                        ? getString(active
-                        ? R.string.btn_sign_custom_current
-                        : R.string.btn_sign_custom_switch, absName(path))
-                        : getString(R.string.btn_sign_custom_pick));
-                // 选中态点一下是「换一个文件」，没选中是「切过去」，
-                // 所以两种状态的文案必须不一样，否则用户不知道点下去会发生什么
-                if (active && has) {
-                    // 当前生效：黑底白字，和线程预设的选中态一致
-                    tvCustomSign.setBackgroundColor(
-                            android.graphics.Color.parseColor("#000000"));
-                    tvCustomSign.setTextColor(android.graphics.Color.WHITE);
-                } else {
-                    tvCustomSign.setBackgroundResource(R.drawable.bg_black_border);
-                    tvCustomSign.setTextColor(android.graphics.Color.parseColor("#000000"));
-                }
+        final Runnable refreshCustomSignLabel = () -> {
+            String path = signatureManager.getCustomSignFilePath();
+            boolean has = path != null && path.length() > 0;
+            boolean active = signatureManager.getCurrentSignType()
+                    == SignatureManager.SIGN_TYPE_CUSTOM;
+            tvCustomSign.setText(has
+                    ? getString(active
+                    ? R.string.btn_sign_custom_current
+                    : R.string.btn_sign_custom_switch, absName(path))
+                    : getString(R.string.btn_sign_custom_pick));
+            // 选中态点一下是「换一个文件」，没选中是「切过去」，
+            // 所以两种状态的文案必须不一样，否则用户不知道点下去会发生什么
+            if (active && has) {
+                // 当前生效：黑底白字，和线程预设的选中态一致
+                tvCustomSign.setBackgroundColor(
+                        android.graphics.Color.parseColor("#000000"));
+                tvCustomSign.setTextColor(android.graphics.Color.WHITE);
+            } else {
+                tvCustomSign.setBackgroundResource(R.drawable.bg_black_border);
+                tvCustomSign.setTextColor(android.graphics.Color.parseColor("#000000"));
             }
         };
 
-        tvCustomSign.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String path = signatureManager.getCustomSignFilePath();
-                boolean has = path != null && path.length() > 0;
-                boolean active = signatureManager.getCurrentSignType()
-                        == SignatureManager.SIGN_TYPE_CUSTOM;
+        tvCustomSign.setOnClickListener(v -> {
+            String path = signatureManager.getCustomSignFilePath();
+            boolean has = path != null && path.length() > 0;
+            boolean active = signatureManager.getCurrentSignType()
+                    == SignatureManager.SIGN_TYPE_CUSTOM;
 
-                if (has && !active) {
-                    // 选过文件但还没切过去：切过去，不用再挑一遍
-                    signatureManager.setCurrentSignType(SignatureManager.SIGN_TYPE_CUSTOM);
-                    signatureManager.saveSignConfig();
-                    signGroup.clearCheck();
-                    refreshCustomSignLabel.run();
-                    printLog(getString(R.string.log_switched_to)
-                            + signatureManager.getSignDisplayName(
-                            signatureManager.getCurrentSignType()));
-                    return;
-                }
-
-                // 两种情况都去选文件：
-                //  - 还没选过（has == false）
-                //  - 正在用自定义签名（has && active）→ 用户是想换一个 bks
-                openSignFilePicker();
+            if (has && !active) {
+                // 选过文件但还没切过去：切过去，不用再挑一遍
+                signatureManager.setCurrentSignType(SignatureManager.SIGN_TYPE_CUSTOM);
+                signatureManager.saveSignConfig();
+                signGroup.clearCheck();
+                refreshCustomSignLabel.run();
+                printLog(getString(R.string.log_switched_to)
+                        + signatureManager.getSignDisplayName(
+                        signatureManager.getCurrentSignType()));
+                return;
             }
+
+            // 两种情况都去选文件：
+            //  - 还没选过（has == false）
+            //  - 正在用自定义签名（has && active）→ 用户是想换一个 bks
+            openSignFilePicker();
         });
         tvCustomSign.setOnLongClickListener(new View.OnLongClickListener() {
             @Override
@@ -844,13 +775,10 @@ public class MainActivity extends Activity {
                             0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
             lp.rightMargin = (int) (6 * density);
             btn.setLayoutParams(lp);
-            btn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    pickedThreads[0] = preset;
-                    etCustom.setVisibility(View.GONE);
-                    refreshThreadPicks(presetViews, btnCustom, preset);
-                }
+            btn.setOnClickListener(v -> {
+                pickedThreads[0] = preset;
+                etCustom.setVisibility(View.GONE);
+                refreshThreadPicks(presetViews, btnCustom, preset);
             });
             presetViews.add(btn);
             presetRow.addView(btn);
@@ -910,67 +838,59 @@ public class MainActivity extends Activity {
                         ? getString(R.string.msg_never_show_short)
                         : getString(R.string.msg_always_show_short),
                 null,
-                new View.OnClickListener() {
+                v -> DisclaimerDialog.show(MainActivity.this, new Runnable() {
                     @Override
-                    public void onClick(View v) {
-                        DisclaimerDialog.show(MainActivity.this, new Runnable() {
-                            @Override
-                            public void run() {
-                                printLog(getString(R.string.msg_disclaimer_reset_done));
-                            }
-                        });
+                    public void run() {
+                        printLog(getString(R.string.msg_disclaimer_reset_done));
                     }
-                }));
+                })));
 
         final android.app.AlertDialog settingsDialog = new android.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.btn_settings))
                 .setView(scroll)
-                .setPositiveButton(getString(R.string.btn_ok), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        // ---- 签名 ----
-                        // 自定义那一项已经是按钮了，点它就即时生效；
-                        // 这里只处理两个内置签名。选中「自定义」时 signGroup 是空的，
-                        // getCheckedRadioButtonId() 返回 -1，什么都不做即可。
-                        int selectedSign = signGroup.getCheckedRadioButtonId();
-                        if (selectedSign >= 0) {
-                            signatureManager.setCurrentSignType(selectedSign);
-                            printLog(getString(R.string.log_switched_to)
-                                    + signatureManager.getSignDisplayName(
-                                    signatureManager.getCurrentSignType()));
-                        }
-                        signatureManager.saveSignConfig();
-
-                        // ---- SO ----
-                        int selectedSo = soGroup.getCheckedRadioButtonId();
-                        apkProcessor.setCurrentSoType(selectedSo);
-                        apkProcessor.saveSoConfig();
+                .setPositiveButton(getString(R.string.btn_ok), (dialog, which) -> {
+                    // ---- 签名 ----
+                    // 自定义那一项已经是按钮了，点它就即时生效；
+                    // 这里只处理两个内置签名。选中「自定义」时 signGroup 是空的，
+                    // getCheckedRadioButtonId() 返回 -1，什么都不做即可。
+                    int selectedSign = signGroup.getCheckedRadioButtonId();
+                    if (selectedSign >= 0) {
+                        signatureManager.setCurrentSignType(selectedSign);
                         printLog(getString(R.string.log_switched_to)
-                                + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
-
-                        // ---- 下载线程数 ----
-                        int threads = DownloadConfig.getThreads(MainActivity.this);
-                        if (etCustom.getVisibility() == View.VISIBLE) {
-                            String typed = etCustom.getText().toString().trim();
-                            if (typed.length() > 0) {
-                                try {
-                                    threads = Integer.parseInt(typed);
-                                } catch (NumberFormatException ignore) {
-                                }
-                            }
-                        } else {
-                            threads = pickedThreads[0];
-                        }
-                        int clamped = DownloadConfig.clamp(threads);
-                        if (clamped != threads) {
-                            // 越界了要说一声，别默默改成别的数字让人以为设置没生效
-                            printLog(getString(R.string.err_threads_range,
-                                    DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
-                        }
-                        DownloadConfig.setThreads(MainActivity.this, clamped);
-                        printLog(getString(R.string.log_download_threads)
-                                + DownloadConfig.label(DownloadConfig.getThreads(MainActivity.this)));
+                                + signatureManager.getSignDisplayName(
+                                signatureManager.getCurrentSignType()));
                     }
+                    signatureManager.saveSignConfig();
+
+                    // ---- SO ----
+                    int selectedSo = soGroup.getCheckedRadioButtonId();
+                    apkProcessor.setCurrentSoType(selectedSo);
+                    apkProcessor.saveSoConfig();
+                    printLog(getString(R.string.log_switched_to)
+                            + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
+
+                    // ---- 下载线程数 ----
+                    int threads = DownloadConfig.getThreads(MainActivity.this);
+                    if (etCustom.getVisibility() == View.VISIBLE) {
+                        String typed = etCustom.getText().toString().trim();
+                        if (!typed.isEmpty()) {
+                            try {
+                                threads = Integer.parseInt(typed);
+                            } catch (NumberFormatException ignore) {
+                            }
+                        }
+                    } else {
+                        threads = pickedThreads[0];
+                    }
+                    int clamped = DownloadConfig.clamp(threads);
+                    if (clamped != threads) {
+                        // 越界了要说一声，别默默改成别的数字让人以为设置没生效
+                        printLog(getString(R.string.err_threads_range,
+                                DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
+                    }
+                    DownloadConfig.setThreads(MainActivity.this, clamped);
+                    printLog(getString(R.string.log_download_threads)
+                            + DownloadConfig.label(DownloadConfig.getThreads(MainActivity.this)));
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .create();
@@ -978,12 +898,7 @@ public class MainActivity extends Activity {
         // 选完签名文件回到 onActivityResult 时，弹窗已经关了，
         // 但用户马上会再打开设置 —— 让刷新器跟着弹窗一起失效，
         // 避免往已经 detach 的 View 上写字。
-        settingsDialog.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-            @Override
-            public void onDismiss(android.content.DialogInterface dialog) {
-                MainActivity.this.refreshCustomSignLabel = null;
-            }
-        });
+        settingsDialog.setOnDismissListener(dialog -> this.refreshCustomSignLabel = null);
 
         this.refreshCustomSignLabel = refreshCustomSignLabel;
         settingsDialog.show();
@@ -1026,10 +941,10 @@ public class MainActivity extends Activity {
                 saf.setType("*/*");
                 startActivityForResult(saf, REQUEST_CODE_SELECT_SIGN_FILE);
             } catch (Exception e2) {
-                printLog(getString(R.string.err_open_fm_failed) + Utils.getFullStackTrace(e2));
+                printLog(getString(R.string.err_open_fm_failed) + Log.getStackTraceString(e2));
             }
         } catch (Exception e) {
-            printLog(getString(R.string.err_open_fm_failed) + Utils.getFullStackTrace(e));
+            printLog(getString(R.string.err_open_fm_failed) + Log.getStackTraceString(e));
         }
     }
 
@@ -1049,9 +964,10 @@ public class MainActivity extends Activity {
         final android.widget.EditText editPath = new android.widget.EditText(this);
         editPath.setHint(getString(R.string.hint_sign_path));
         editPath.setSingleLine(true);
-        if (prefillPath != null && prefillPath.length() > 0) {
+        if (prefillPath != null && !prefillPath.isEmpty()) {
             editPath.setText(prefillPath);
-        } else if (signatureManager.getCustomSignFilePath() != null && signatureManager.getCustomSignFilePath().length() > 0) {
+        } else if (signatureManager.getCustomSignFilePath() != null && !signatureManager.getCustomSignFilePath()
+                .isEmpty()) {
             editPath.setText(signatureManager.getCustomSignFilePath());
         }
         container.addView(editPath);
@@ -1083,67 +999,65 @@ public class MainActivity extends Activity {
 
         dialog.show();
 
-        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String path = editPath.getText().toString().trim();
-                String alias = editAlias.getText().toString().trim();
-                String keystorePassword = editKeystorePassword.getText().toString().trim();
-                String keyPassword = editKeyPassword.getText().toString().trim();
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String path = editPath.getText().toString().trim();
+                    String alias = editAlias.getText().toString().trim();
+                    String keystorePassword = editKeystorePassword.getText().toString().trim();
+                    String keyPassword = editKeyPassword.getText().toString().trim();
 
-                if (path.length() == 0) {
-                    printLog(getString(R.string.err_sign_path_empty));
-                    return;
-                }
+                    if (path.isEmpty()) {
+                        printLog(getString(R.string.err_sign_path_empty));
+                        return;
+                    }
 
-                if (!path.toLowerCase(Locale.getDefault()).endsWith(".bks")) {
-                    printLog(getString(R.string.err_sign_need_bks) + path);
-                    return;
-                }
+                    if (!path.toLowerCase(Locale.getDefault()).endsWith(".bks")) {
+                        printLog(getString(R.string.err_sign_need_bks) + path);
+                        return;
+                    }
 
-                File signFile = new File(path);
-                if (!signFile.exists()) {
-                    printLog(getString(R.string.err_sign_file_missing) + path);
-                    return;
-                }
+                    File signFile = new File(path);
+                    if (!signFile.exists()) {
+                        printLog(getString(R.string.err_sign_file_missing) + path);
+                        return;
+                    }
 
-                if (alias.length() == 0) {
-                    alias = "android";
-                }
-                if (keystorePassword.length() == 0) {
-                    keystorePassword = "android";
-                }
-                if (keyPassword.length() == 0) {
-                    keyPassword = keystorePassword;
-                }
+                    if (alias.isEmpty()) {
+                        alias = "android";
+                    }
+                    if (keystorePassword.isEmpty()) {
+                        keystorePassword = "android";
+                    }
+                    if (keyPassword.isEmpty()) {
+                        keyPassword = keystorePassword;
+                    }
 
-                signatureManager.setCustomSignFilePath(path);
-                signatureManager.setCustomSignAlias(alias);
-                signatureManager.setCustomSignKeystorePassword(keystorePassword);
-                signatureManager.setCustomSignKeyPassword(keyPassword);
-                signatureManager.setCurrentSignType(SignatureManager.SIGN_TYPE_CUSTOM);
+                    signatureManager.setCustomSignFilePath(path);
+                    signatureManager.setCustomSignAlias(alias);
+                    signatureManager.setCustomSignKeystorePassword(keystorePassword);
+                    signatureManager.setCustomSignKeyPassword(keyPassword);
+                    signatureManager.setCurrentSignType(SignatureManager.SIGN_TYPE_CUSTOM);
 
-                signatureManager.saveSignConfig();
-                printLog(getString(R.string.msg_custom_sign_saved));
-                printLog(getString(R.string.log_path) + signatureManager.getCustomSignFilePath());
-                printLog(getString(R.string.hint_alias_colon) + signatureManager.getCustomSignAlias());
-                printLog(getString(R.string.log_current_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
+                    signatureManager.saveSignConfig();
+                    printLog(getString(R.string.msg_custom_sign_saved));
+                    printLog(getString(R.string.log_path) + signatureManager.getCustomSignFilePath());
+                    printLog(getString(R.string.hint_alias_colon) + signatureManager.getCustomSignAlias());
+                    printLog(getString(R.string.log_current_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
 
-                dialog.dismiss();
-            }
-        });
+                    dialog.dismiss();
+                });
     }
 
     private void showCloneConfigDialog(final Uri apkUri) {
         final String sourcePkg = currentDetectedPackageName;
         final int maxLength = currentCloneMaxLength;
 
-        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
-        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
         container.setPadding(padding, padding, padding, padding);
 
-        android.widget.TextView tvHint = new android.widget.TextView(this);
+        TextView tvHint = new android.widget.TextView(this);
         tvHint.setText(getString(R.string.log_pkg_detected_nl) + sourcePkg
                 + getString(R.string.msg_ask_enter_pkg)
                 + getString(R.string.msg_max_length) + maxLength
@@ -1174,7 +1088,8 @@ public class MainActivity extends Activity {
 
         editText.addTextChangedListener(new android.text.TextWatcher() {
             @Override
-            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -1188,10 +1103,11 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public void afterTextChanged(android.text.Editable s) {}
+            public void afterTextChanged(android.text.Editable s) {
+            }
         });
 
-        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.title_configure_clone_pkg))
                 .setView(container)
                 .setPositiveButton(getString(R.string.btn_start), null)
@@ -1200,91 +1116,81 @@ public class MainActivity extends Activity {
 
         dialog.show();
 
-        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                String newPkg = editText.getText().toString().trim();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String newPkg = editText.getText().toString().trim();
 
-                if (newPkg.length() == 0) {
-                    printLog(getString(R.string.err_pkg_empty));
-                    return;
-                }
+                    if (newPkg.isEmpty()) {
+                        printLog(getString(R.string.err_pkg_empty));
+                        return;
+                    }
 
-                if (newPkg.length() > maxLength) {
-                    printLog(getString(R.string.err_pkg_too_long) + maxLength + getString(R.string.fmt_characters));
-                    return;
-                }
+                    if (newPkg.length() > maxLength) {
+                        printLog(getString(R.string.err_pkg_too_long) + maxLength + getString(R.string.fmt_characters));
+                        return;
+                    }
 
-                if (!Utils.isValidPackageName(newPkg)) {
-                    printLog(getString(R.string.err_pkg_illegal));
-                    return;
-                }
+                    if (!Utils.isValidPackageName(newPkg)) {
+                        printLog(getString(R.string.err_pkg_illegal));
+                        return;
+                    }
 
-                if (sourcePkg.equals(newPkg)) {
-                    printLog(getString(R.string.err_clone_pkg_same));
-                    return;
-                }
+                    if (sourcePkg.equals(newPkg)) {
+                        printLog(getString(R.string.err_clone_pkg_same));
+                        return;
+                    }
 
-                printLog(getString(R.string.log_current_pkg) + sourcePkg);
-                printLog(getString(R.string.log_target_clone_pkg) + newPkg);
-                dialog.dismiss();
-                processApkInBackground(apkUri, true, sourcePkg, newPkg);
-            }
-        });
+                    printLog(getString(R.string.log_current_pkg) + sourcePkg);
+                    printLog(getString(R.string.log_target_clone_pkg) + newPkg);
+                    dialog.dismiss();
+                    processApkInBackground(apkUri, true, sourcePkg, newPkg);
+                });
     }
 
     private void processApkInBackground(final Uri uri, final boolean isCloneMode, final String oldPkg, final String targetPkg) {
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    apkProcessor.processApk(uri, isCloneMode, oldPkg, targetPkg, originalFileName, originalDirectory);
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            setIndeterminateModeSafe(false);
+        new Thread(() -> {
+            try {
+                apkProcessor.processApk(uri, isCloneMode, oldPkg, targetPkg, originalFileName, originalDirectory);
+            } catch (final Exception e) {
+                runOnUiThread(() -> {
+                    setIndeterminateModeSafe(false);
 
-                            String msg = e.getMessage();
-                            if (msg == null || msg.length() == 0) {
-                                msg = e.getClass().getSimpleName();
-                            }
+                    String msg = e.getMessage();
+                    if (msg == null || msg.isEmpty()) {
+                        msg = e.getClass().getSimpleName();
+                    }
 
-                            updateLogSafe(getString(R.string.err_generic) + msg);
+                    printLog(getString(R.string.err_generic) + msg);
 
-                            Throwable cause = e.getCause();
-                            if (cause != null) {
-                                String causeMsg = cause.getMessage();
-                                if (causeMsg != null && causeMsg.length() > 0 && !causeMsg.equals(msg)) {
-                                    updateLogSafe(getString(R.string.err_root_cause) + causeMsg);
-                                }
-                                Throwable rootCause = cause.getCause();
-                                if (rootCause != null) {
-                                    String rootMsg = rootCause.getMessage();
-                                    if (rootMsg != null && rootMsg.length() > 0
-                                            && !rootMsg.equals(msg) && !rootMsg.equals(causeMsg)) {
-                                        updateLogSafe(getString(R.string.err_deep_reason) + rootMsg);
-                                    }
-                                }
-                            }
-
-                            StackTraceElement[] stack = e.getStackTrace();
-                            if (stack != null && stack.length > 0) {
-                                StringBuilder sb = new StringBuilder();
-                                for (int i = 0; i < stack.length; i++) {
-                                    sb.append("  at ").append(stack[i].getClassName())
-                                            .append(".").append(stack[i].getMethodName())
-                                            .append("(").append(stack[i].getFileName())
-                                            .append(":").append(stack[i].getLineNumber())
-                                            .append(")\n");
-                                }
-                                updateLogSafe(getString(R.string.err_stack_top) + sb.toString());
-                            }
-
-                            e.printStackTrace();
+                    Throwable cause = e.getCause();
+                    if (cause != null) {
+                        String causeMsg = cause.getMessage();
+                        if (causeMsg != null && !causeMsg.isEmpty() && !causeMsg.equals(msg)) {
+                            printLog(getString(R.string.err_root_cause) + causeMsg);
                         }
-                    });
-                }
+                        Throwable rootCause = cause.getCause();
+                        if (rootCause != null) {
+                            String rootMsg = rootCause.getMessage();
+                            if (rootMsg != null && !rootMsg.isEmpty()
+                                    && !rootMsg.equals(msg) && !rootMsg.equals(causeMsg)) {
+                                printLog(getString(R.string.err_deep_reason) + rootMsg);
+                            }
+                        }
+                    }
+
+                    StackTraceElement[] stack = e.getStackTrace();
+                    if (stack.length > 0) {
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < stack.length; i++) {
+                            sb.append("  at ").append(stack[i].getClassName())
+                                    .append(".").append(stack[i].getMethodName())
+                                    .append("(").append(stack[i].getFileName())
+                                    .append(":").append(stack[i].getLineNumber())
+                                    .append(")\n");
+                        }
+                        printLog(getString(R.string.err_stack_top) + sb);
+                    }
+                });
             }
         }).start();
     }
@@ -1307,7 +1213,9 @@ public class MainActivity extends Activity {
      *
      * @param outValue 回传右侧那个 TextView，方便调用方点了之后更新显示值
      */
-    /** 路径末段，界面上只显示文件名就够了 */
+    /**
+     * 路径末段，界面上只显示文件名就够了
+     */
     private static String absName(String path) {
         if (path == null) {
             return "";
@@ -1439,7 +1347,7 @@ public class MainActivity extends Activity {
                 getString(R.string.msg_update_auto_desc),
                 getString(R.string.msg_update_notify_desc)
         };
-        final boolean[] values = { true, false };
+        final boolean[] values = {true, false};
 
         int checked = autoUpdate ? 0 : 1;
 
@@ -1467,7 +1375,7 @@ public class MainActivity extends Activity {
                 .setMessage(descs[checked])
                 .show();
     }
-
+/*
     private View buildLanguageRow(final Runnable closeHost) {
         final float density = getResources().getDisplayMetrics().density;
         final boolean[] expanded = {false};
@@ -1515,7 +1423,7 @@ public class MainActivity extends Activity {
 
         // 跟随系统时把系统实际给的 Locale 显示出来，方便排查"为什么是这句语言"
         String sysHint = current == AppLocale.MODE_SYSTEM
-                ? " (" + Locale.getDefault().toString() + ")"
+                ? " (" + Locale.getDefault() + ")"
                 : "";
 
         for (int i = 0; i < modes.length; i++) {
@@ -1538,28 +1446,25 @@ public class MainActivity extends Activity {
                     ? android.graphics.Typeface.BOLD
                     : android.graphics.Typeface.NORMAL);
 
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    if (mode == AppLocale.getMode(MainActivity.this)) {
-                        options.setVisibility(View.GONE);
-                        expanded[0] = false;
-                        return;
-                    }
-                    AppLocale.setMode(MainActivity.this, mode);
-                    if (closeHost != null) {
-                        closeHost.run();
-                    }
-                    AppLocale.apply(MainActivity.this);
-                    try {
-                        recreate();
-                    } catch (Throwable t) {
-                        Intent restart = new Intent(MainActivity.this, MainActivity.class);
-                        restart.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
-                                | Intent.FLAG_ACTIVITY_NEW_TASK);
-                        startActivity(restart);
-                        finish();
-                    }
+            row.setOnClickListener(v -> {
+                if (mode == AppLocale.getMode(MainActivity.this)) {
+                    options.setVisibility(View.GONE);
+                    expanded[0] = false;
+                    return;
+                }
+                AppLocale.setMode(MainActivity.this, mode);
+                if (closeHost != null) {
+                    closeHost.run();
+                }
+                AppLocale.apply(MainActivity.this);
+                try {
+                    recreate();
+                } catch (Throwable t) {
+                    Intent restart = new Intent(MainActivity.this, MainActivity.class);
+                    restart.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    startActivity(restart);
+                    finish();
                 }
             });
             options.addView(row);
@@ -1567,21 +1472,18 @@ public class MainActivity extends Activity {
 
         wrap.addView(options);
 
-        header.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                expanded[0] = !expanded[0];
-                options.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
-                tvValue.setText(getString(AppLocale.modeLabelRes(current))
-                        + (expanded[0] ? "  ▴" : "  ▾"));
-            }
+        header.setOnClickListener(v -> {
+            expanded[0] = !expanded[0];
+            options.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
+            tvValue.setText(getString(AppLocale.modeLabelRes(current))
+                    + (expanded[0] ? "  ▴" : "  ▾"));
         });
 
         return wrap;
-    }
+    }*/
 
     private void showAboutDialog() {
-        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        LinearLayout container = new android.widget.LinearLayout(this);
         container.setOrientation(android.widget.LinearLayout.VERTICAL);
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
         container.setPadding(padding, padding, padding, padding);
@@ -1613,11 +1515,12 @@ public class MainActivity extends Activity {
         // 分隔线
         View divider = new View(this);
         divider.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-        2
+                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                2
         ));
         divider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
-        android.widget.LinearLayout.LayoutParams dividerParams = (android.widget.LinearLayout.LayoutParams) divider.getLayoutParams();
+        android.widget.LinearLayout.LayoutParams dividerParams =
+                (android.widget.LinearLayout.LayoutParams) divider.getLayoutParams();
         dividerParams.topMargin = (int) (15 * getResources().getDisplayMetrics().density);
         dividerParams.bottomMargin = (int) (15 * getResources().getDisplayMetrics().density);
         divider.setLayoutParams(dividerParams);
@@ -1661,7 +1564,7 @@ public class MainActivity extends Activity {
         final android.app.AlertDialog[] dialogRef = new android.app.AlertDialog[1];
 
         // 语言：低频设置，收在关于页里，点一下展开成列表
-        android.widget.LinearLayout langRow = (android.widget.LinearLayout) buildLanguageRow(
+   /*     android.widget.LinearLayout langRow = (android.widget.LinearLayout) buildLanguageRow(
                 new Runnable() {
                     @Override
                     public void run() {
@@ -1671,7 +1574,7 @@ public class MainActivity extends Activity {
                     }
                 });
         container.addView(langRow);
-
+*/
         // 包一层 ScrollView：展开语言列表 + 小屏大字时内容会超高
         android.widget.ScrollView aboutScroll = new android.widget.ScrollView(this);
         aboutScroll.addView(container);
@@ -1691,7 +1594,8 @@ public class MainActivity extends Activity {
         if (path != null) {
             if (path.contains("/document/primary:")) {
                 String relativePath = path.replace("/document/primary:", "");
-                return Environment.getExternalStorageDirectory().getAbsolutePath() + "/" + relativePath;
+                return Environment.getExternalStorageDirectory()
+                        .getAbsolutePath() + "/" + relativePath;
             } else if (path.contains("/storage/emulated/0/")) {
                 int index = path.indexOf("/storage/emulated/0/");
                 return path.substring(index);
@@ -1701,197 +1605,180 @@ public class MainActivity extends Activity {
     }
 
     private void updateProgressSafe(int progress, int max) {
-        progressBar.setMax(max);
-        progressBar.setProgress(progress);
+        binding.progressBar.setMax(max);
+        binding.progressBar.setProgress(progress);
         if (max > 0) {
             int percent = (int) (((float) progress / (float) max) * 100f);
-            tvProgressPercent.setText(percent + "%");
+            binding.tvProgressPercent.setText(percent + "%");
         }
     }
 
     private void setIndeterminateModeSafe(boolean isIndeterminate) {
-        progressBar.setIndeterminate(isIndeterminate);
+        binding.progressBar.setIndeterminate(isIndeterminate);
         if (isIndeterminate) {
-            tvProgressPercent.setText(getString(R.string.log_reading));
+            binding.tvProgressPercent.setText(getString(R.string.log_reading));
         }
-    }
-
-    private void updateLogSafe(String msg) {
-        printLog(msg);
     }
 
     private void printLog(String msg) {
         String time = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
         String logLine = "[" + time + "] " + msg + "\n";
-        tvLogOutput.append(logLine);
-        scrollViewLog.post(new Runnable() {
-            @Override
-            public void run() {
-                scrollViewLog.fullScroll(ScrollView.FOCUS_DOWN);
-            }
-        });
+        binding.tvLogOutput.append(logLine);
+        // binding.scrollViewLog.post(() -> binding.scrollViewLog.fullScroll(ScrollView.FOCUS_DOWN));
+        binding.scrollViewLog.post(() -> binding.scrollViewLog.smoothScrollTo(0, binding.scrollViewLog.getChildAt(0)
+                .getBottom()));
     }
 
     private void showUpdateDialog(final String newVersion, final List<UpdateManager.DownloadSource> sources, final String changelog, final boolean forceUpdate) {
-    android.widget.LinearLayout container = new android.widget.LinearLayout(this);
-    container.setOrientation(android.widget.LinearLayout.VERTICAL);
-    int padding = (int) (20 * getResources().getDisplayMetrics().density);
-    container.setPadding(padding, padding, padding, padding);
+        android.widget.LinearLayout container = new android.widget.LinearLayout(this);
+        container.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int padding = (int) (20 * getResources().getDisplayMetrics().density);
+        container.setPadding(padding, padding, padding, padding);
 
-    android.widget.TextView tvVersion = new android.widget.TextView(this);
-    tvVersion.setText(getString(R.string.title_new_version_found) + newVersion);
-    tvVersion.setTextSize(16f);
-    tvVersion.setTextColor(android.graphics.Color.parseColor("#000000"));
-    tvVersion.setPadding(0, 0, 0, 15);
-    container.addView(tvVersion);
+        android.widget.TextView tvVersion = new android.widget.TextView(this);
+        tvVersion.setText(getString(R.string.title_new_version_found) + newVersion);
+        tvVersion.setTextSize(16f);
+        tvVersion.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvVersion.setPadding(0, 0, 0, 15);
+        container.addView(tvVersion);
 
-    // 显示跳过状态
-    if (isVersionSkipped(newVersion)) {
-        android.widget.TextView tvSkipped = new android.widget.TextView(this);
-        tvSkipped.setText(getString(R.string.log_version_skipped_before));
-        tvSkipped.setTextSize(13f);
-        tvSkipped.setTextColor(android.graphics.Color.parseColor("#FF9800"));
-        tvSkipped.setPadding(0, 0, 0, 10);
-        container.addView(tvSkipped);
-    }
+        // 显示跳过状态
+        if (isVersionSkipped(newVersion)) {
+            android.widget.TextView tvSkipped = new android.widget.TextView(this);
+            tvSkipped.setText(getString(R.string.log_version_skipped_before));
+            tvSkipped.setTextSize(13f);
+            tvSkipped.setTextColor(android.graphics.Color.parseColor("#FF9800"));
+            tvSkipped.setPadding(0, 0, 0, 10);
+            container.addView(tvSkipped);
+        }
 
-    // 强制更新标签
-    if (forceUpdate) {
-        android.widget.TextView tvForce = new android.widget.TextView(this);
-        tvForce.setText(getString(R.string.msg_force_update_tag));
-        tvForce.setTextSize(14f);
-        tvForce.setTextColor(android.graphics.Color.parseColor("#FF5722"));
-        tvForce.setPadding(0, 0, 0, 10);
-        container.addView(tvForce);
-    }
+        // 强制更新标签
+        if (forceUpdate) {
+            android.widget.TextView tvForce = new android.widget.TextView(this);
+            tvForce.setText(getString(R.string.msg_force_update_tag));
+            tvForce.setTextSize(14f);
+            tvForce.setTextColor(android.graphics.Color.parseColor("#FF5722"));
+            tvForce.setPadding(0, 0, 0, 10);
+            container.addView(tvForce);
+        }
 
-    android.widget.TextView tvChangelog = new android.widget.TextView(this);
-    tvChangelog.setText(getString(R.string.msg_update_content) + changelog);
-    tvChangelog.setTextSize(14f);
-    tvChangelog.setTextColor(android.graphics.Color.parseColor("#666666"));
-    tvChangelog.setPadding(0, 0, 0, 20);
-    container.addView(tvChangelog);
+        android.widget.TextView tvChangelog = new android.widget.TextView(this);
+        tvChangelog.setText(getString(R.string.msg_update_content) + changelog);
+        tvChangelog.setTextSize(14f);
+        tvChangelog.setTextColor(android.graphics.Color.parseColor("#666666"));
+        tvChangelog.setPadding(0, 0, 0, 20);
+        container.addView(tvChangelog);
 
-    android.widget.TextView tvSourceInfo = new android.widget.TextView(this);
-    tvSourceInfo.setText(getString(R.string.log_total_sources) + sources.size() + getString(R.string.fmt_sources_available));
-    tvSourceInfo.setTextSize(13f);
-    tvSourceInfo.setTextColor(android.graphics.Color.parseColor("#999999"));
-    container.addView(tvSourceInfo);
+        android.widget.TextView tvSourceInfo = new android.widget.TextView(this);
+        tvSourceInfo.setText(getString(R.string.log_total_sources) + sources.size() + getString(R.string.fmt_sources_available));
+        tvSourceInfo.setTextSize(13f);
+        tvSourceInfo.setTextColor(android.graphics.Color.parseColor("#999999"));
+        container.addView(tvSourceInfo);
 
-    android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this)
-            .setTitle(getString(R.string.title_new_version_available))
-            .setView(container)
-            .setPositiveButton(getString(R.string.btn_download_now), new android.content.DialogInterface.OnClickListener() {
+        android.app.AlertDialog.Builder builder = new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.title_new_version_available))
+                .setView(container)
+                .setPositiveButton(getString(R.string.btn_download_now), new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface dialog, int which) {
+                        clearSkippedVersion();  // 清除跳过记录
+                        printLog(getString(R.string.log_smart_download_start));
+                        if (updateManager != null) {
+                            updateManager.smartDownload(sources, "update_" + newVersion + ".apk");
+                        }
+                    }
+                });
+
+        if (forceUpdate) {
+            builder.setCancelable(false);
+        } else {
+            builder.setNegativeButton(getString(R.string.btn_remind_later_alt), null);
+            builder.setNeutralButton(getString(R.string.btn_skip_version), new android.content.DialogInterface.OnClickListener() {
                 @Override
                 public void onClick(android.content.DialogInterface dialog, int which) {
-                    clearSkippedVersion();  // 清除跳过记录
-                    printLog(getString(R.string.log_smart_download_start));
-                    if (updateManager != null) {
-                        updateManager.smartDownload(sources, "update_" + newVersion + ".apk");
-                    }
+                    skipVersion(newVersion);
                 }
             });
+            builder.setCancelable(true);
+        }
 
-    if (forceUpdate) {
-        builder.setCancelable(false);
-    } else {
-        builder.setNegativeButton(getString(R.string.btn_remind_later_alt), null);
-        builder.setNeutralButton(getString(R.string.btn_skip_version), new android.content.DialogInterface.OnClickListener() {
-            @Override
-            public void onClick(android.content.DialogInterface dialog, int which) {
-                skipVersion(newVersion);
-            }
-        });
-        builder.setCancelable(true);
+        builder.show();
     }
 
-    builder.show();
-}
-
     /**
- * 检查更新
- * @param isManual 是否为手动检查
- */
-private void checkForUpdates(final boolean isManual) {
-    ensureUpdateManager();
-    
-    updateManager.checkUpdate(new UpdateManager.UpdateCallback() {
-        @Override
-        public void onUpdateAvailable(String newVersion, List<UpdateManager.DownloadSource> sources, String changelog, boolean forceUpdate, boolean isManualCheck) {
-            // 自动检查时，检查是否跳过了此版本
-            if (!isManualCheck && !forceUpdate && isVersionSkipped(newVersion)) {
-                printLog(getString(R.string.log_version_skipped) + newVersion + getString(R.string.msg_auto_check));
-                return;
-            }
-            
-            // 手动检查或未跳过，显示更新对话框
-            if (isManualCheck && isVersionSkipped(newVersion)) {
-                printLog(getString(R.string.log_show_skipped) + newVersion);
-            }
-            
-            showUpdateDialog(newVersion, sources, changelog, forceUpdate);
-        }
-
-        @Override
-        public void onNoUpdate() {
-            if (isManual) {
-                // 手动检查时，显示提示
-                showToast(getString(R.string.log_is_latest));
-            }
-            printLog(getString(R.string.log_is_latest));
-        }
-
-        @Override
-        public void onCheckError(String error) {
-            if (isManual) {
-                // 手动检查时，显示错误提示
-                showToast(getString(R.string.err_update_check_failed) + error);
-            }
-            printLog(getString(R.string.err_update_check_failed) + error);
-        }
-
-        @Override
-        public void onDownloadProgress(int progress, int max) {
-            updateDownloadProgress(progress, max);
-        }
-
-        @Override
-        public void onDownloadComplete(File apkFile) {
-            dismissDownloadProgress();
-            showInstallDialog(apkFile);
-        }
-
-        @Override
-        public void onDownloadError(String error) {
-            dismissDownloadProgress();
-            showErrorDialog(getString(R.string.err_update_failed), error);
-        }
-
-        @Override
-        public void onLog(String message) {
-            printLog(message);
-        }
-
-        @Override
-        public void onForceUpdate(String newVersion, String currentVersion, String minVersion, List<UpdateManager.DownloadSource> sources, String changelog) {
-            showForceUpdateDialog(newVersion, currentVersion, minVersion, sources, changelog);
-        }
-    }, isManual);  // ← 传递检查类型
-}
-
-// 添加便捷方法
-private void checkForUpdates() {
-    checkForUpdates(false);  // 默认为自动检查
-}
-
-    private void startDownload(String downloadUrl, String fileName) {
-        showDownloadProgress();
+     * 检查更新
+     *
+     * @param isManual 是否为手动检查
+     */
+    private void checkForUpdates(final boolean isManual) {
         ensureUpdateManager();
-        updateManager.downloadApk(downloadUrl, fileName);
+
+        updateManager.checkUpdate(new UpdateManager.UpdateCallback() {
+            @Override
+            public void onUpdateAvailable(String newVersion, List<UpdateManager.DownloadSource> sources, String changelog, boolean forceUpdate, boolean isManualCheck) {
+                // 自动检查时，检查是否跳过了此版本
+                if (!isManualCheck && !forceUpdate && isVersionSkipped(newVersion)) {
+                    printLog(getString(R.string.log_version_skipped) + newVersion + getString(R.string.msg_auto_check));
+                    return;
+                }
+
+                // 手动检查或未跳过，显示更新对话框
+                if (isManualCheck && isVersionSkipped(newVersion)) {
+                    printLog(getString(R.string.log_show_skipped) + newVersion);
+                }
+
+                showUpdateDialog(newVersion, sources, changelog, forceUpdate);
+            }
+
+            @Override
+            public void onNoUpdate() {
+                if (isManual) {
+                    // 手动检查时，显示提示
+                    showToast(getString(R.string.log_is_latest));
+                }
+                printLog(getString(R.string.log_is_latest));
+            }
+
+            @Override
+            public void onCheckError(String error) {
+                if (isManual) {
+                    // 手动检查时，显示错误提示
+                    showToast(getString(R.string.err_update_check_failed) + error);
+                }
+                printLog(getString(R.string.err_update_check_failed) + error);
+            }
+
+            @Override
+            public void onDownloadProgress(int progress, int max) {
+                updateDownloadProgress(progress, max);
+            }
+
+            @Override
+            public void onDownloadComplete(File apkFile) {
+                dismissDownloadProgress();
+                showInstallDialog(apkFile);
+            }
+
+            @Override
+            public void onDownloadError(String error) {
+                dismissDownloadProgress();
+                showErrorDialog(getString(R.string.err_update_failed), error);
+            }
+
+            @Override
+            public void onLog(String message) {
+                printLog(message);
+            }
+
+            @Override
+            public void onForceUpdate(String newVersion, String currentVersion, String minVersion, List<UpdateManager.DownloadSource> sources, String changelog) {
+                showForceUpdateDialog(newVersion, currentVersion, minVersion, sources, changelog);
+            }
+        }, isManual);  // ← 传递检查类型
     }
 
     private void showDownloadProgress() {
-        downloadProgressDialog = new android.app.ProgressDialog(this);
+        downloadProgressDialog = new ProgressDialog(this);
         downloadProgressDialog.setTitle(getString(R.string.log_downloading));
         downloadProgressDialog.setMessage(getString(R.string.log_ready_download));
         downloadProgressDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
@@ -1925,14 +1812,12 @@ private void checkForUpdates() {
                 new android.app.AlertDialog.Builder(this)
                         .setTitle(getString(R.string.err_need_install_perm))
                         .setMessage(getString(R.string.msg_need_unknown_source))
-                        .setPositiveButton(getString(R.string.btn_to_authorize), new android.content.DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(android.content.DialogInterface dialog, int which) {
-                                pendingInstallApk = apkFile; // 记录待安装文件
-                                Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
-                                intent.setData(android.net.Uri.parse("package:" + getPackageName()));
-                                startActivity(intent);
-                            }
+                        .setPositiveButton(getString(R.string.btn_to_authorize), (dialog, which) -> {
+                            pendingInstallApk = apkFile; // 记录待安装文件
+                            Intent intent =
+                                    new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                            intent.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
                         })
                         .setNegativeButton(getString(R.string.btn_cancel), null)
                         .show();
@@ -1941,15 +1826,12 @@ private void checkForUpdates() {
         }
 
         // 有权限，直接显示安装对话框
-        new android.app.AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.log_download_done))
                 .setMessage(getString(R.string.msg_ask_install))
-                .setPositiveButton(getString(R.string.btn_install_now), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        if (updateManager != null) {
-                            updateManager.installApk(apkFile);
-                        }
+                .setPositiveButton(getString(R.string.btn_install_now), (dialog, which) -> {
+                    if (updateManager != null) {
+                        updateManager.installApk(apkFile);
                     }
                 })
                 .setNegativeButton(getString(R.string.btn_install_later), null)
@@ -1971,32 +1853,41 @@ private void checkForUpdates() {
         return String.format("%.2f MB", bytes / (1024.0 * 1024.0));
     }
 
-/** 检查是否跳过了某个版本 */
+    /**
+     * 检查是否跳过了某个版本
+     */
     private boolean isVersionSkipped(String version) {
-        android.content.SharedPreferences prefs = getSharedPreferences("UpdateConfig", MODE_PRIVATE);
+        SharedPreferences prefs =
+                getSharedPreferences("UpdateConfig", MODE_PRIVATE);
         String skippedVersion = prefs.getString("skipped_version", "");
         return version.equals(skippedVersion);
     }
 
-/** 跳过某个版本 */
+    /**
+     * 跳过某个版本
+     */
     private void skipVersion(String version) {
-        android.content.SharedPreferences prefs = getSharedPreferences("UpdateConfig", MODE_PRIVATE);
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("UpdateConfig", MODE_PRIVATE);
         android.content.SharedPreferences.Editor editor = prefs.edit();
         editor.putString("skipped_version", version);
         editor.apply();
         printLog(getString(R.string.log_skipped_version) + version);
     }
 
-/** 清除跳过的版本记录 */
+    /**
+     * 清除跳过的版本记录
+     */
     private void clearSkippedVersion() {
-        android.content.SharedPreferences prefs = getSharedPreferences("UpdateConfig", MODE_PRIVATE);
+        android.content.SharedPreferences prefs =
+                getSharedPreferences("UpdateConfig", MODE_PRIVATE);
         android.content.SharedPreferences.Editor editor = prefs.edit();
         editor.remove("skipped_version");
         editor.apply();
     }
 
     private void showForceUpdateDialog(final String newVersion, final String currentVersion, final String minVersion, final List<
-                    UpdateManager.DownloadSource> sources, final String changelog) {
+            UpdateManager.DownloadSource> sources, final String changelog) {
         android.widget.LinearLayout container = new android.widget.LinearLayout(this);
         container.setOrientation(android.widget.LinearLayout.VERTICAL);
         int padding = (int) (20 * getResources().getDisplayMetrics().density);
@@ -2022,28 +1913,54 @@ private void checkForUpdates() {
 
         new android.app.AlertDialog.Builder(this)
                 .setView(container)
-                .setPositiveButton(getString(R.string.btn_update_now), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface dialog, int which) {
-                        printLog(getString(R.string.log_force_update_start));
-                        if (updateManager != null) {
-                            updateManager.smartDownload(sources, "update_" + newVersion + ".apk");
-                        }
+                .setPositiveButton(getString(R.string.btn_update_now), (dialog, which) -> {
+                    printLog(getString(R.string.log_force_update_start));
+                    if (updateManager != null) {
+                        updateManager.smartDownload(sources, "update_" + newVersion + ".apk");
                     }
                 })
                 .setCancelable(false)
                 .show();
     }
-    
+
     /**
- * 显示 Toast 提示
- */
-private void showToast(final String message) {
-    runOnUiThread(new Runnable() {
-        @Override
-        public void run() {
-            android.widget.Toast.makeText(MainActivity.this, message, android.widget.Toast.LENGTH_SHORT).show();
+     * 显示 Toast 提示
+     */
+    private void showToast(final String message) {
+        runOnUiThread(() -> Toast.makeText(this, message, Toast.LENGTH_SHORT)
+                .show());
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        menu.add(Menu.NONE, 1, Menu.NONE, getString(R.string.btn_about));
+        menu.add(Menu.NONE, 2, Menu.NONE, getString(R.string.btn_settings));
+        menu.add(Menu.NONE, 3, Menu.NONE, getString(R.string.title_language));
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        int id = item.getItemId();
+        switch (id) {
+            case 1:
+                showAboutDialog();
+                return true;
+            case 2:
+                showSettingsDialog();
+                return true;
+            case 3:
+                LanguageUtils.showLanguageDialog(this);
+                return true;
+            default:
+                return super.onOptionsItemSelected(item);
         }
-    });
-}
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        binding = null;
+
+    }
 }

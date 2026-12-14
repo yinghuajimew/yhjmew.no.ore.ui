@@ -1,4 +1,5 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.utils;
+
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -6,6 +7,8 @@ import android.content.res.Configuration;
 import android.os.Build;
 
 import java.util.Locale;
+
+import yhjmew.no.ore.ui.R;
 
 /**
  * 应用语言选择。
@@ -22,31 +25,43 @@ import java.util.Locale;
  * </ul>
  * 现在资源补齐了，选择逻辑也改成"语言 + 地区"判断，并允许用户在关于页手动指定。
  */
-final class AppLocale {
-
+@Deprecated
+@SuppressWarnings("all")
+// 已弃用，忽略所有报错和警告
+public final class AppLocale {
     private static final String PREFS = "AppLocale";
     private static final String KEY_MODE = "mode";
 
-    /** 跟随系统 */
+    /**
+     * 跟随系统
+     */
     static final int MODE_SYSTEM = 0;
-    /** 简体中文 */
+    /**
+     * 简体中文
+     */
     static final int MODE_ZH_CN = 1;
-    /** 繁體中文（台灣） */
+    /**
+     * 繁體中文（台灣）
+     */
     static final int MODE_ZH_TW = 2;
-    /** 繁體中文（香港） */
+    /**
+     * 繁體中文（香港）
+     */
     static final int MODE_ZH_HK = 3;
-    /** English */
+    /**
+     * English
+     */
     static final int MODE_EN = 4;
 
     private AppLocale() {
     }
 
-    static int getMode(Context context) {
+    public static int getMode(Context context) {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 .getInt(KEY_MODE, MODE_SYSTEM);
     }
 
-    static void setMode(Context context, int mode) {
+    public static void setMode(Context context, int mode) {
         SharedPreferences.Editor e =
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit();
         e.putInt(KEY_MODE, mode);
@@ -61,12 +76,17 @@ final class AppLocale {
      */
     static Locale resolve(Context context) {
         switch (getMode(context)) {
-            case MODE_ZH_CN: return Locale.SIMPLIFIED_CHINESE;
-            case MODE_ZH_TW: return Locale.TRADITIONAL_CHINESE;
-            case MODE_ZH_HK: return new Locale("zh", "HK");
-            case MODE_EN:    return Locale.ENGLISH;
+            case MODE_ZH_CN:
+                return Locale.SIMPLIFIED_CHINESE;
+            case MODE_ZH_TW:
+                return Locale.TRADITIONAL_CHINESE;
+            case MODE_ZH_HK:
+                return new Locale("zh", "HK");
+            case MODE_EN:
+                return Locale.ENGLISH;
             case MODE_SYSTEM:
-            default:         return null;
+            default:
+                return null;
         }
     }
 
@@ -123,24 +143,31 @@ final class AppLocale {
         return Locale.TRADITIONAL_CHINESE;
     }
 
-    /** Locale#getScript() 是 API 21 才有，低版本返回空串。 */
+    /**
+     * Locale#getScript() 是 API 21 才有，低版本返回空串。
+     */
     private static String getScriptCompat(Locale locale) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-            String s = locale.getScript();
-            return s == null ? "" : s;
-        }
-        return "";
+        // 条件 's == null' 始终为 'false'
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP ? locale.getScript() : "";
     }
 
-    /** 当前模式对应的显示名资源 id。 */
+    /**
+     * 当前模式对应的显示名资源 id。
+     */
     static int modeLabelRes(int mode) {
         switch (mode) {
-            case MODE_ZH_CN: return R.string.btn_language_zh_cn;
-            case MODE_ZH_TW: return R.string.btn_language_zh_tw;
-            case MODE_ZH_HK: return R.string.btn_language_zh_hk;
-            case MODE_EN:    return R.string.btn_language_en;
+            case MODE_ZH_CN:
+                return R.string.btn_language_zh_cn;
+            case MODE_ZH_TW:
+                return R.string.btn_language_zh_tw;
+            case MODE_ZH_HK:
+                return R.string.btn_language_zh_hk;
+            case MODE_EN:
+                return R.string.btn_language_en;
             case MODE_SYSTEM:
-            default:         return R.string.btn_language_follow_system;
+            default:
+                return R.string.btn_language_follow_system;
         }
     }
+
 }

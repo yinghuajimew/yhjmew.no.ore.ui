@@ -1,5 +1,6 @@
 package yhjmew.no.ore.ui;
 
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -30,29 +31,39 @@ import java.util.List;
  */
 final class VersionRepo {
 
-    /** 主域名 + 备用域名，前面的失败就试后面的 */
+    /**
+     * 主域名 + 备用域名，前面的失败就试后面的
+     */
     private static final String[] API_HOSTS = {
             "https://api.mcarc.top",
             "http://bbk.endyun.ltd:9000/api"
     };
 
-    /** 中转页域名，用来把 /s/xxx 换成直链 */
+    /**
+     * 中转页域名，用来把 /s/xxx 换成直链
+     */
     private static final String LINK_HOST = "https://bbk.endyun.ltd";
 
-    /** SO 特征码覆盖的最低版本，低于这个的装了也没用 */
+    /**
+     * SO 特征码覆盖的最低版本，低于这个的装了也没用
+     */
     static final String MIN_SUPPORTED_VERSION = "1.21";
 
     private VersionRepo() {
     }
 
-    /** 一条版本记录 */
+    /**
+     * 一条版本记录
+     */
     static final class Entry {
         String versionAll;      // 1.26.60.4
         String version;         // 1.26.60（正式版会少一位）
         boolean beta;           // is_beta == 1
         String updateTime;
         String fileSize;
-        /** 网盘名 -> {架构 -> 链接}，目前只关心 OneDrive */
+        /**
+         * 网盘名 -> {架构 -> 链接}，目前只关心 OneDrive
+         */
         JSONObject links;
 
         /**
@@ -68,7 +79,7 @@ final class VersionRepo {
          * @return 字节数；解析不出来返回 -1
          */
         long estimatedTotalBytes() {
-            if (fileSize == null || fileSize.length() == 0) {
+            if (fileSize == null || fileSize.isEmpty()) {
                 return -1;
             }
             String[] parts = fileSize.split("/");
@@ -76,26 +87,24 @@ final class VersionRepo {
             return parseHumanSize(pick);
         }
 
-        /** "722.51MB" → 757603304 上下 */
+        /**
+         * "722.51MB" → 757603304 上下
+         */
         private static long parseHumanSize(String s) {
-            if (s == null || s.length() == 0) {
+            if (s == null || s.isEmpty()) {
                 return -1;
             }
             String t = s.trim().toUpperCase(java.util.Locale.US).replace(" ", "");
             long mul;
-            String num;
+            String num = t.substring(0, t.length() - 2);
             if (t.endsWith("TB")) {
                 mul = 1024L * 1024 * 1024 * 1024;
-                num = t.substring(0, t.length() - 2);
             } else if (t.endsWith("GB")) {
                 mul = 1024L * 1024 * 1024;
-                num = t.substring(0, t.length() - 2);
             } else if (t.endsWith("MB")) {
                 mul = 1024L * 1024;
-                num = t.substring(0, t.length() - 2);
             } else if (t.endsWith("KB")) {
                 mul = 1024L;
-                num = t.substring(0, t.length() - 2);
             } else if (t.endsWith("B")) {
                 mul = 1L;
                 num = t.substring(0, t.length() - 1);
@@ -109,7 +118,9 @@ final class VersionRepo {
             }
         }
 
-        /** 排序用：把 1.26.60.4 变成可比较的整数序列 */
+        /**
+         * 排序用：把 1.26.60.4 变成可比较的整数序列
+         */
         long[] key() {
             String[] parts = (versionAll == null ? "" : versionAll).split("\\.");
             long[] k = new long[4];
@@ -123,6 +134,7 @@ final class VersionRepo {
             return k;
         }
     }
+
 
     interface Callback {
         void onResult(List<Entry> entries, String error);
@@ -226,7 +238,9 @@ final class VersionRepo {
         }).start();
     }
 
-    /** 在结果里挑版本号完全一致的那条 */
+    /**
+     * 在结果里挑版本号完全一致的那条
+     */
     private static Entry pickExact(List<Entry> list, String want) {
         if (list == null) {
             return null;
@@ -239,7 +253,9 @@ final class VersionRepo {
         return null;
     }
 
-    /** 一次查询的各种等价写法，按命中率从高到低 */
+    /**
+     * 一次查询的各种等价写法，按命中率从高到低
+     */
     private static final class Q {
         final String s;
         final boolean fuzzy;
@@ -285,7 +301,9 @@ final class VersionRepo {
         return out;
     }
 
-    /** 去掉 v 前缀、多余空格 */
+    /**
+     * 去掉 v 前缀、多余空格
+     */
     private static String sanitizeQuery(String raw) {
         if (raw == null) {
             return "";
@@ -300,7 +318,9 @@ final class VersionRepo {
         return q;
     }
 
-    /** 只取最新一个正式版，用于「最新版本」入口 */
+    /**
+     * 只取最新一个正式版，用于「最新版本」入口
+     */
     static void latestOfficial(final Callback callback) {
         new Thread(new Runnable() {
             @Override
@@ -347,7 +367,9 @@ final class VersionRepo {
         return link;
     }
 
-    /** 从 OneDrive 那组链接里取出 slug，没有就返回 null */
+    /**
+     * 从 OneDrive 那组链接里取出 slug，没有就返回 null
+     */
     static String oneDriveSlug(Entry e) {
         if (e == null || e.links == null) {
             return null;
@@ -430,7 +452,9 @@ final class VersionRepo {
         return out;
     }
 
-    /** 版本是否 >= 1.21 */
+    /**
+     * 版本是否 >= 1.21
+     */
     static boolean isSupported(String versionAll) {
         if (versionAll == null) {
             return false;

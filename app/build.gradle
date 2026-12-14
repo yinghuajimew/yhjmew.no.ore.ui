@@ -1,24 +1,69 @@
 apply plugin: 'com.android.application'
 
 android {
-    compileSdkVersion 21
-    buildToolsVersion "21.1.0"
+    namespace 'yhjmew.no.ore.ui'
+    compileSdkVersion 37
 
     defaultConfig {
         applicationId "yhjmew.no.ore.ui"
         minSdkVersion 14
+        //noinspection ExpiredTargetSdkVersion
         targetSdkVersion 29
         versionCode 17
         versionName "2.6"
     }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    signingConfigs {
+        // MT 调试密钥（密码 android，公开的调试用密钥，不是发布密钥）。
+        // release 与 debug 共用，保证两种产物签名一致、能互相覆盖安装。
+        mt {
+            storeFile file('mt.p12')
+            storePassword 'android'
+            keyAlias 'mt'
+            keyPassword 'android'
+            storeType 'PKCS12'
+        }
+    }
+
     buildTypes {
         release {
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            optimization {
+                enable = true
+            }
+            signingConfig signingConfigs.mt
         }
+        debug {
+            optimization {
+                enable = true
+            }
+            // ★ 不设 applicationIdSuffix：现有发布流程产出的就是 debug 构建，
+            //   包名必须保持 yhjmew.no.ore.ui，否则装上去是另一个应用、覆盖不了旧版。
+            //
+            // ★ 用与 release 相同的 MT 密钥签名：旧 workflow 是编译完再用
+            //   apksigner 以 debug-mt.bks 重签，改用 gradle 内建签名后必须显式指定，
+            //   否则会落到 Android 默认调试密钥上 —— 签名不同同样装不上。
+            signingConfig signingConfigs.mt
+        }
+    }
+
+
+    buildFeatures {
+        viewBinding = true
     }
 }
 
 dependencies {
-    implementation fileTree(dir: 'libs', include: ['*.aar', '*.jar'])
+    implementation("androidx.appcompat:appcompat:1.6.1")
+
+    implementation("com.android.tools.build:apksig:9.5.3")
+    implementation("com.android.tools.build:apkzlib:9.5.3")
+    implementation("com.android.tools.smali:smali-dexlib2:3.0.10")
+
+    implementation("com.squareup.okhttp3:okhttp:4.12.1")
+    implementation("com.google.guava:guava:33.8.0-android")
 }

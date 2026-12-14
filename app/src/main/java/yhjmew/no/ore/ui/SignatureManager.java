@@ -14,7 +14,8 @@ import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+
+import yhjmew.no.ore.ui.utils.Utils;
 
 public class SignatureManager {
 
@@ -103,7 +104,7 @@ public class SignatureManager {
                 keyPassword = "minecraft";
                 ksType = "BKS";
             } else if (currentSignType == SIGN_TYPE_CUSTOM) {
-                if (customSignFilePath == null || customSignFilePath.length() == 0) {
+                if (customSignFilePath == null || customSignFilePath.isEmpty()) {
                     throw new Exception(context.getString(R.string.err_custom_sign_unset));
                 }
 

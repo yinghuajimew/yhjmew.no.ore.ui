@@ -1,10 +1,10 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.utils;
+
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.PrintWriter;
-import java.io.StringWriter;
+import java.util.List;
 
 public class Utils {
 
@@ -15,7 +15,7 @@ public class Utils {
         if (pkg == null) return false;
         pkg = pkg.trim();
 
-        if (pkg.length() == 0) return false;
+        if (pkg.isEmpty()) return false;
         if (pkg.startsWith(".") || pkg.endsWith(".")) return false;
         if (pkg.contains("..")) return false;
         if (pkg.indexOf('.') == -1) return false;
@@ -23,33 +23,16 @@ public class Utils {
         String[] parts = pkg.split("\\.");
         if (parts.length < 2) return false;
 
-        for (int i = 0; i < parts.length; i++) {
-            String p = parts[i];
-            if (p.length() == 0) return false;
-
+        for (String p : parts) {
+            if (p.isEmpty()) return false;
             char first = p.charAt(0);
-            if (!Character.isLetter(first) && first != '_') {
-                return false;
-            }
-
+            if (!Character.isLetter(first) && first != '_') return false;
             for (int j = 0; j < p.length(); j++) {
                 char c = p.charAt(j);
-                if (!Character.isLetterOrDigit(c) && c != '_') {
-                    return false;
-                }
+                if (!Character.isLetterOrDigit(c) && c != '_') return false;
             }
         }
-
         return true;
-    }
-
-    /**
-     * 获取完整的异常堆栈信息
-     */
-    public static String getFullStackTrace(Throwable e) {
-        StringWriter sw = new StringWriter();
-        e.printStackTrace(new PrintWriter(sw));
-        return sw.toString();
     }
 
     /**
@@ -65,7 +48,9 @@ public class Utils {
 
     /**
      * 读取流的全部字节
+     * @see com.google.common.io.ByteStreams#toByteArray(InputStream) 
      */
+    @Deprecated
     public static byte[] readAllBytes(InputStream is) throws Exception {
         ByteArrayOutputStream bos = new ByteArrayOutputStream();
         copyStreamToStream(is, bos);
@@ -92,7 +77,7 @@ public class Utils {
     /**
      * 从字符串列表安全获取字符串
      */
-    public static String getStringSafe(java.util.List<String> list, int index) {
+    public static String getStringSafe(List<String> list, int index) {
         if (list == null) return null;
         if (index < 0 || index >= list.size()) return null;
         return list.get(index);

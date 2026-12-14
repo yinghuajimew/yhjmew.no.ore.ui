@@ -504,13 +504,13 @@ final class DownloadManagerDialog {
             toast(activity.getString(R.string.err_apk_missing));
             return;
         }
-        if (!(activity instanceof MainActivity)) {
+        if (!(activity instanceof Activity)) {
             return;
         }
         final MainActivity main = (MainActivity) activity;
         // 先把权限要下来再问模式：没权限的话这一下会跳去授权页，
         // 下载页留在原地，用户回来还能接着点
-        if (!main.ensureStoragePermission()) {
+        if (!main.checkAndRequestPermissions()) {
             return;
         }
         new AlertDialog.Builder(activity)

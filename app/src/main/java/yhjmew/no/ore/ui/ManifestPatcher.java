@@ -2,11 +2,11 @@ package yhjmew.no.ore.ui;
 
 import android.content.Context;
 
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
+
+import yhjmew.no.ore.ui.utils.Utils;
 
 public class ManifestPatcher {
 
@@ -43,7 +43,7 @@ public class ManifestPatcher {
                     + Integer.toHexString(Utils.readU16(result, 0)) + context.getString(R.string.err_parse_expect_0x0003));
         }
 
-        Map<String, String> replacements = new LinkedHashMap<String, String>();
+        Map<String, String> replacements = new LinkedHashMap<>();
         replacements.put(oldPkg, newPkg);
         replacements.put(oldPkg + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
                 newPkg + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION");
