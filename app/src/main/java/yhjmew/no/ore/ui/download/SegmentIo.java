@@ -65,6 +65,47 @@ public final class SegmentIo {
     }
 
     /**
+     * 统一的请求头。
+     *
+     * <p>两件事必须做对，否则网盘直链会 412：
+     * <ul>
+     *   <li>{@code Referer} —— 夸克/UC 的 CDN 会校验来源页。</li>
+     *   <li>{@code Cookie} —— 有的直链把登录态也绑在 cookie 上。</li>
+     * </ul>
+     * 这些由 {@code DownloadTarget} 带进来；没有的话至少保证 UA 和
+     * {@code Accept-Encoding: identity}（不解压，Range 才能对上字节）。
+     */
+    static void applyHeaders(HttpURLConnection conn, String ua,
+                              java.util.Map<String, String> headers) {
+        String effectiveUa = ua;
+        if (headers != null) {
+            for (java.util.Map.Entry<String, String> e : headers.entrySet()) {
+                String k = e.getKey();
+                String v = e.getValue();
+                if (k == null || v == null || v.isEmpty()) {
+                    continue;
+                }
+                // Accept-Encoding 必须是我们说了算，否则拿到的字节数和 Range 对不上
+                if (k.equalsIgnoreCase("Accept-Encoding")) {
+                    continue;
+                }
+                if (k.equalsIgnoreCase("User-Agent")) {
+                    effectiveUa = v;
+                    continue;
+                }
+                try {
+                    conn.setRequestProperty(k, v);
+                } catch (Exception ignore) {
+                }
+            }
+        }
+        conn.setRequestProperty("User-Agent",
+                effectiveUa == null || effectiveUa.isEmpty() ? "Mozilla/5.0" : effectiveUa);
+        conn.setRequestProperty("Accept", "*/*");
+        conn.setRequestProperty("Accept-Encoding", "identity");
+    }
+
+    /**
      * 探一下总长和 Range 支持。
      *
      * <p>**必须重试**：OneDrive 那条链路对 Range 请求限流很凶，实测同一秒内
@@ -75,7 +116,25 @@ public final class SegmentIo {
      * <p>每轮换一个区间再试：区间不同，命中限流的概率也不同。
      * 总预算 5 秒，超了就认了 —— 交给下载过程中的 {@link SizeDiscovered} 补。
      */
+    /**
+     * 探总长和 Range 支持，带自定义请求头。
+     *
+     * <p>网盘直链几乎都要求 {@code Referer}（夸克缺了直接 412），
+     * 有的还要求 {@code Cookie}。这些从 {@code DownloadTarget} 带过来，
+     * 不能像以前那样只发 User-Agent。
+     */
+    public static Probe probe(String url, java.util.Map<String, String> headers,
+                              ConnHook hook, CancelCheck cancel) {
+        String ua = headers == null ? null : headers.get("User-Agent");
+        return probe(url, ua, headers, hook, cancel);
+    }
+
     public static Probe probe(String url, String ua, ConnHook hook, CancelCheck cancel) {
+        return probe(url, ua, null, hook, cancel);
+    }
+
+    public static Probe probe(String url, String ua, java.util.Map<String, String> headers,
+                              ConnHook hook, CancelCheck cancel) {
         Probe p = new Probe();
 
         // 第一个就用 bytes=0-：两件事一次问完，还不额外耗流量
@@ -107,9 +166,7 @@ public final class SegmentIo {
                 }
                 conn.setConnectTimeout(15000);
                 conn.setReadTimeout(20000);
-                conn.setRequestProperty("User-Agent", ua);
-                conn.setRequestProperty("Accept", "*/*");
-                conn.setRequestProperty("Accept-Encoding", "identity");
+                applyHeaders(conn, ua, headers);
                 conn.setRequestProperty("Range", range);
                 int code = conn.getResponseCode();
 
@@ -237,6 +294,20 @@ public final class SegmentIo {
                       AtomicLong counter, boolean multi,
                       CancelCheck cancel, ConnHook hook,
                       boolean totalKnown) throws Exception {
+        fetch(url, ua, null, part, start, len, counter, multi, cancel, hook, totalKnown);
+    }
+
+    /**
+     * 带自定义请求头下载一段。
+     *
+     * <p>网盘直链要求 {@code Referer} / {@code Cookie}，只发 User-Agent
+     * 会被 CDN 拒（实测算力夸克返回 HTTP 412）。
+     */
+    public static void fetch(String url, String ua, java.util.Map<String, String> headers,
+                      File part, long start, long len,
+                      AtomicLong counter, boolean multi,
+                      CancelCheck cancel, ConnHook hook,
+                      boolean totalKnown) throws Exception {
         long have = part.isFile() ? part.length() : 0;
         if (len >= 0 && have > len) {
             part.delete();
@@ -260,9 +331,7 @@ public final class SegmentIo {
             }
             conn.setConnectTimeout(15000);
             conn.setReadTimeout(30000);
-            conn.setRequestProperty("User-Agent", ua);
-            conn.setRequestProperty("Accept", "*/*");
-            conn.setRequestProperty("Accept-Encoding", "identity");
+            applyHeaders(conn, ua, headers);
             conn.setRequestProperty("Range",
                     "bytes=" + from + "-" + (to >= 0 ? String.valueOf(to) : ""));
 

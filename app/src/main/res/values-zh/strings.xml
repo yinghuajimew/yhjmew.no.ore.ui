@@ -493,4 +493,10 @@
     <string name="msg_error_no_detail">（没有更多信息）</string>
     <string name="btn_copy">复制</string>
     <string name="log_error_copied">错误信息已复制</string>
+    <string name="btn_background">后台</string>
+    <string name="btn_cancel_download">取消</string>
+    <string name="msg_download_paused_detail">已暂停 %1$s（已下载的部分保留，可继续）</string>
+    <string name="msg_download_resumed">继续下载 %1$s</string>
+    <string name="msg_download_background">%1$s 转到后台继续</string>
+    <string name="msg_download_cancelled">已取消 %1$s</string>
 </resources>

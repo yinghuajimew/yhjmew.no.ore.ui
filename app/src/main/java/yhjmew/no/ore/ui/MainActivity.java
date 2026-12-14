@@ -685,72 +685,178 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** 网盘直链下载：用 CloudDownloader（分片数走网盘那一档设置） */
+    /**
+     * 网盘直链下载。
+     *
+     * <p>用自定义对话框而不是 ProgressDialog，因为需要三个按钮
+     * （暂停 / 取消 / 后台）和实时写入主界面日志 —— 出问题时用户能
+     * 直接在日志框里看到是哪一步失败的，不用去翻弹窗。
+     */
     private void startCloudDownload(final yhjmew.no.ore.ui.cloud.CloudShareDialog.ShareItem item,
                                     final yhjmew.no.ore.ui.cloud.DownloadTarget target) {
-        final android.app.ProgressDialog pd = new android.app.ProgressDialog(this);
-        pd.setTitle(item.entry.name);
-        pd.setMessage(getString(R.string.msg_downloading));
-        pd.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-        pd.setMax(100);
-        pd.setCancelable(false);
-        pd.show();
+        final yhjmew.no.ore.ui.cloud.CloudDownloader[] holder =
+                new yhjmew.no.ore.ui.cloud.CloudDownloader[1];
 
+        final android.widget.TextView tvTitle = new android.widget.TextView(this);
+        tvTitle.setText(item.entry.name);
+        tvTitle.setTextSize(15f);
+        tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvTitle.setPadding(0, 0, 0, (int) (8 * getResources().getDisplayMetrics().density));
+
+        final android.widget.TextView tvState = new android.widget.TextView(this);
+        tvState.setText(getString(R.string.msg_downloading));
+        tvState.setTextSize(12f);
+        tvState.setTextColor(android.graphics.Color.parseColor("#666666"));
+
+        final android.widget.ProgressBar pb = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        pb.setMax(100);
+        pb.setProgress(0);
+
+        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
+        box.setOrientation(android.widget.LinearLayout.VERTICAL);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad, pad, pad);
+        box.addView(tvTitle);
+        box.addView(pb);
+        box.addView(tvState);
+
+        final android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(this)
+                .setView(box)
+                .setCancelable(false)
+                .setPositiveButton(getString(R.string.btn_pause), null)
+                .setNeutralButton(getString(R.string.btn_background), null)
+                .setNegativeButton(getString(R.string.btn_cancel_download), null)
+                .create();
+
+        dialog.show();
+
+        // 暂停 / 继续：同一个按钮来回切
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(new View.OnClickListener() {
+                    private boolean isPaused;
+
+                    @Override
+                    public void onClick(View v) {
+                        yhjmew.no.ore.ui.cloud.CloudDownloader dl = holder[0];
+                        if (dl == null) {
+                            return;
+                        }
+                        isPaused = !isPaused;
+                        if (isPaused) {
+                            dl.pause();
+                            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                                    .setText(getString(R.string.btn_resume));
+                            tvState.setText(getString(R.string.msg_download_paused));
+                            printLog(getString(R.string.msg_download_paused_detail,
+                                    item.entry.name));
+                        } else {
+                            dl.resume();
+                            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE)
+                                    .setText(getString(R.string.btn_pause));
+                            tvState.setText(getString(R.string.msg_downloading));
+                            printLog(getString(R.string.msg_download_resumed,
+                                    item.entry.name));
+                        }
+                    }
+                });
+
+        // 后台：关掉对话框但继续下
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL)
+                .setOnClickListener(v -> {
+                    dialog.dismiss();
+                    printLog(getString(R.string.msg_download_background, item.entry.name));
+                });
+
+        // 取消：真的停掉
+        dialog.getButton(android.app.AlertDialog.BUTTON_NEGATIVE)
+                .setOnClickListener(v -> {
+                    if (holder[0] != null) {
+                        holder[0].cancel();
+                    }
+                    dialog.dismiss();
+                    printLog(getString(R.string.msg_download_cancelled, item.entry.name));
+                });
+
+        printLog(getString(R.string.msg_searching) + item.entry.name);
+
+        new android.os.Handler(android.os.Looper.getMainLooper());
         new Thread(() -> {
             try {
-                yhjmew.no.ore.ui.cloud.CloudDownloader dl =
-                        new yhjmew.no.ore.ui.cloud.CloudDownloader(this,
-                                new yhjmew.no.ore.ui.cloud.CloudDownloader.Callback() {
-                                    @Override
-                                    public void onProgress(long downloaded, long total) {
-                                        if (total <= 0) {
-                                            return;
-                                        }
-                                        final int pct = (int) (downloaded * 100 / total);
-                                        runOnUiThread(() -> pd.setProgress(pct));
-                                    }
+                holder[0] = new yhjmew.no.ore.ui.cloud.CloudDownloader(this,
+                        new yhjmew.no.ore.ui.cloud.CloudDownloader.Callback() {
+                            @Override
+                            public void onProgress(final long downloaded, final long total) {
+                                if (total <= 0) {
+                                    return;
+                                }
+                                final int pct = (int) (downloaded * 100 / total);
+                                runOnUiThread(() -> {
+                                    pb.setProgress(pct);
+                                    tvState.setText(pct + "%  "
+                                            + fmtBytes(downloaded) + " / " + fmtBytes(total));
+                                });
+                            }
 
-                                    @Override
-                                    public void onDone(final java.io.File file) {
-                                        runOnUiThread(() -> {
-                                            try {
-                                                pd.dismiss();
-                                            } catch (Exception ignore) {
-                                            }
-                                            printLog(getString(R.string.log_download_ok)
-                                                    + file.getAbsolutePath());
-                                        });
+                            @Override
+                            public void onDone(final java.io.File file) {
+                                runOnUiThread(() -> {
+                                    try {
+                                        dialog.dismiss();
+                                    } catch (Exception ignore) {
                                     }
+                                    printLog(getString(R.string.log_download_ok)
+                                            + file.getAbsolutePath());
+                                });
+                            }
 
-                                    @Override
-                                    public void onError(final String message) {
-                                        runOnUiThread(() -> {
-                                            try {
-                                                pd.dismiss();
-                                            } catch (Exception ignore) {
-                                            }
-                                            showErrorDialog(
-                                                    getString(R.string.err_download_failed),
-                                                    message);
-                                        });
+                            @Override
+                            public void onError(final String message) {
+                                runOnUiThread(() -> {
+                                    try {
+                                        dialog.dismiss();
+                                    } catch (Exception ignore) {
                                     }
+                                    // 同时写日志和弹窗：日志常驻可翻，
+                                    // 弹窗保证用户不会漏看
+                                    printLog(getString(R.string.err_download_failed) + message);
+                                    showCloudError(getString(R.string.err_download_failed), message);
+                                });
+                            }
 
-                                    @Override
-                                    public void onLog(String message) {
-                                        runOnUiThread(() -> printLog(message));
-                                    }
-                                }, null);
-                dl.download(item.entry, target, 0);
+                            @Override
+                            public void onLog(final String message) {
+                                runOnUiThread(() -> printLog(message));
+                            }
+                        }, null);
+                holder[0].download(item.entry, target, 0);
             } catch (Exception e) {
+                final String msg = String.valueOf(e.getMessage());
                 runOnUiThread(() -> {
                     try {
-                        pd.dismiss();
+                        dialog.dismiss();
                     } catch (Exception ignore) {
                     }
-                    showErrorDialog(getString(R.string.err_download_failed),
-                            String.valueOf(e.getMessage()));
+                    printLog(getString(R.string.err_download_failed) + msg);
+                    showCloudError(getString(R.string.err_download_failed), msg);
                 });
             }
         }).start();
+    }
+
+    /** 人类可读的体积 */
+    private String fmtBytes(long bytes) {
+        if (bytes < 1024) {
+            return bytes + " B";
+        }
+        if (bytes < 1024 * 1024) {
+            return String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0);
+        }
+        if (bytes < 1024L * 1024 * 1024) {
+            return String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024));
+        }
+        return String.format(java.util.Locale.US, "%.2f GB",
+                bytes / (1024.0 * 1024 * 1024));
     }
 
     /**

@@ -530,4 +530,10 @@
     <string name="msg_error_no_detail">（沒有更多資訊）</string>
     <string name="btn_copy">複製</string>
     <string name="log_error_copied">錯誤資訊已複製</string>
+    <string name="btn_background">背景</string>
+    <string name="btn_cancel_download">取消</string>
+    <string name="msg_download_paused_detail">已暫停 %1$s（已下載的部分保留，可繼續）</string>
+    <string name="msg_download_resumed">繼續下載 %1$s</string>
+    <string name="msg_download_background">%1$s 轉到背景繼續</string>
+    <string name="msg_download_cancelled">已取消 %1$s</string>
 </resources>

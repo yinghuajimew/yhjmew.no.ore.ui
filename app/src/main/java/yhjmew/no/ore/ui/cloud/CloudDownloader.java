@@ -41,11 +41,39 @@ public final class CloudDownloader {
 
     private final Context context;
     private final Callback callback;
+
+    /** 暂停标志。暂停时不发新请求，已开的段跑完就停在那儿，可继续。 */
+    private volatile boolean paused;
+    /** 取消标志，和内部 stop 一起判断 */
+    private volatile boolean cancelled;
     /** 重新解析直链的回调；直链过期时用它换新链接 */
     private final Relink relink;
 
     public interface Relink {
         DownloadTarget get() throws CloudException;
+    }
+
+    /** 暂停下载：已开的连接跑完当前这一批就不再发新请求 */
+    public void pause() {
+        paused = true;
+    }
+
+    /** 继续下载：从段文件断点续传 */
+    public void resume() {
+        paused = false;
+    }
+
+    public boolean isPaused() {
+        return paused;
+    }
+
+    /** 取消：停止所有段，保留已下载的 .part 文件（下次可续传） */
+    public void cancel() {
+        cancelled = true;
+    }
+
+    public boolean isCancelled() {
+        return cancelled;
     }
 
     public CloudDownloader(Context context, Callback callback, Relink relink) {
@@ -101,7 +129,10 @@ public final class CloudDownloader {
         };
 
         // 探测总长：网盘直链基本都支持 Range，但 Content-Length 有时不准
-        SegmentIo.Probe probe = SegmentIo.probe(target.url, ua(target), hook, cancel);
+        // 带上 Referer / Cookie —— 网盘 CDN 会校验来源页，
+        // 只发 User-Agent 会被拒（夸克实测 412）
+        final java.util.Map<String, String> dlHeaders = target.headers();
+        SegmentIo.Probe probe = SegmentIo.probe(target.url, ua(target), dlHeaders, hook, cancel);
         long total = probe.total > 0 ? probe.total : entry.size;
         int segs = (probe.ranges && total > 0)
                 ? Math.min(segsWanted, (int) Math.max(1, total / (256 * 1024)))
@@ -127,7 +158,6 @@ public final class CloudDownloader {
         final int segsFinal = segs;
         final long totalFinal = total;
         final CountDownLatch latch = new CountDownLatch(segs);
-        final java.util.Map<String, String> dlHeaders = target.headers();
 
         for (int i = 0; i < segs; i++) {
             final int idx = i;
@@ -136,9 +166,22 @@ public final class CloudDownloader {
                 public void run() {
                     try {
                         int tries = 0;
-                        while (!stop.get()) {
+                        while (!stop.get() && !cancelled) {
+                            // 暂停：原地等，不占网络。段文件已经写下去了，
+                            // 恢复时从断点继续（fetch 内部 reads have=part.length()）。
+                            while (paused && !cancelled && !stop.get()) {
+                                try {
+                                    Thread.sleep(200);
+                                } catch (InterruptedException ie) {
+                                    return;
+                                }
+                            }
+                            if (cancelled) {
+                                return;
+                            }
                             try {
-                                SegmentIo.fetch(target.url, ua(target), parts[idx], starts[idx],
+                                SegmentIo.fetch(target.url, ua(target), dlHeaders,
+                                        parts[idx], starts[idx],
                                         lens[idx], done[idx], segsFinal > 1, cancel, hook,
                                         totalFinal > 0);
                                 return;
@@ -176,6 +219,11 @@ public final class CloudDownloader {
 
         long lastTick = 0;
         while (true) {
+            if (cancelled) {
+                stop.set(true);
+                abortAll(conns);
+                break;
+            }
             if (discovered.get() != null || err.get() != null) {
                 stop.set(true);
                 abortAll(conns);

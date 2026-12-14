@@ -493,4 +493,10 @@
     <string name="msg_error_no_detail">(no further info)</string>
     <string name="btn_copy">Copy</string>
     <string name="log_error_copied">Error copied</string>
+    <string name="btn_background">Background</string>
+    <string name="btn_cancel_download">Cancel</string>
+    <string name="msg_download_paused_detail">Paused %1$s (partial download kept)</string>
+    <string name="msg_download_resumed">Resumed %1$s</string>
+    <string name="msg_download_background">%1$s continues in background</string>
+    <string name="msg_download_cancelled">Cancelled %1$s</string>
 </resources>
