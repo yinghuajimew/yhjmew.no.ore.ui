@@ -274,6 +274,25 @@ public final class CloudLoginActivity extends Activity {
             return;
         }
 
+        // 存之前先自检一次：拿这串 cookie 真的发一个请求。
+        // 只校验「有没有 __puus」不够 —— 有也可能是过期的或者域不对。
+        // 自检失败就直接告诉用户，而不是存下来然后下载时才 401。
+        if (cookie != null && !cookie.isEmpty()) {
+            String probeError = selfCheck(platform, cookie);
+            if (probeError != null) {
+                String why = probeError.isEmpty()
+                        ? "Cookie 拿到了，但用它请求网盘仍然被拒。"
+                        : "Cookie 拿到了，但用它请求网盘失败了：" + probeError;
+                tvHint.setText(why + "\n已读到：" + cookieNames(platform)
+                        + "\n请确认登录后页面能正常看到文件列表，再点「已完成」。");
+                tvHint.setTextColor(Color.parseColor("#C0392B"));
+                return;
+            }
+                tvHint.setTextColor(Color.parseColor("#C0392B"));
+                return;
+            }
+        }
+
         CredentialStore store = CloudMirrorResolver.store();
         if (store != null) {
             if (cookie != null && !cookie.isEmpty()) {
@@ -348,6 +367,51 @@ public final class CloudLoginActivity extends Activity {
         return false;
     }
 
+    /**
+     * 用刚拿到的 cookie 发一个轻量请求，确认它真的有效。
+     *
+     * <p>只看「有没有 __puus」不够：值可能是过期的、可能是别的账号的、
+     * 也可能域不对导致服务端不认。真发一次才靠谱。
+     *
+     * <p>用的是「获取用户信息」接口 —— 它需要登录态但不需要分享 ID，
+     * 最适合做这个校验。
+     *
+     * @return null 表示通过；否则返回错误描述
+     */
+    private String selfCheck(CloudLink.Platform p, String cookie) {
+        try {
+            String url;
+            switch (p) {
+                case QUARK:
+                    url = "https://drive-pc.quark.cn/1/clouddrive/config?pr=ucpro&fr=pc";
+                    break;
+                case UC:
+                    url = "https://pc-api.uc.cn/1/clouddrive/config?pr=UCBrowser&fr=pc";
+                    break;
+                default:
+                    // 123 / 光鸭走 localStorage token，这里没有通用轻量接口
+                    return null;
+            }
+            java.util.Map<String, String> h = new java.util.HashMap<String, String>();
+            h.put("Cookie", cookie);
+            h.put("User-Agent", CloudLoginTargets.userAgent(p));
+            h.put("Referer", CloudLoginTargets.url(p));
+            String text = CloudHttp.get(url, h);
+            org.json.JSONObject o = new org.json.JSONObject(text);
+            int status = o.optInt("status", 0);
+            int code = o.optInt("code", 0);
+            if (status == 401 || code == 31001) {
+                return "服务端不认这串 Cookie（HTTP 401）";
+            }
+            if (status != 200 && code != 0) {
+                return "status=" + status + " code=" + code;
+            }
+            return null;
+        } catch (Exception e) {
+            return e.getMessage();
+        }
+    }
+
     /** 把各探针域上读到的 cookie 名字去重列出，用于诊断 */
     private String cookieNames(CloudLink.Platform p) {
         android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
@@ -379,6 +443,9 @@ public final class CloudLoginActivity extends Activity {
         CookieManager cm = CookieManager.getInstance();
         StringBuilder sb = new StringBuilder();
         java.util.Set<String> seen = new java.util.HashSet<String>();
+        // 探针按「域名从具体到宽泛」排过序，先读到的优先。
+        // 同名 cookie 可能同时存在于 pan.quark.cn 和 .quark.cn 上，
+        // 值不一定相同；具体域的那份才是登录时写下的。
         for (String probe : CloudLoginTargets.cookieProbes(p)) {
             String raw = cm.getCookie(probe);
             if (raw == null || raw.isEmpty()) {

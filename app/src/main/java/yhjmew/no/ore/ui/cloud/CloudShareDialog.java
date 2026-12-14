@@ -237,12 +237,12 @@ public final class CloudShareDialog {
      * <p>这里不自动弹出 WebView：用户可能是误触，直接拉一个登录页占满屏幕
      * 很唐突。先解释为什么需要登录，再让他自己点。
      */
-    private void promptLogin(String reason) {
+    private void promptLogin(final String reason) {
         final CloudLink.Platform platform = link.platform;
         String msg = (reason == null || reason.isEmpty() ? "需要登录后才能下载" : reason)
                 + "\n\n" + platform.label + " 的下载地址要求登录态。"
                 + "登录信息只保存在本机的加密存储里，不会上传到任何地方。";
-        new AlertDialog.Builder(activity)
+        AlertDialog.Builder b = new AlertDialog.Builder(activity)
                 .setTitle("需要登录" + platform.label)
                 .setMessage(msg)
                 .setPositiveButton("去登录", new DialogInterface.OnClickListener() {
@@ -251,8 +251,18 @@ public final class CloudShareDialog {
                         startLogin(platform);
                     }
                 })
-                .setNegativeButton("取消", null)
-                .show();
+                .setNegativeButton("取消", null);
+        // 以前这个弹窗没有细节入口，用户只能看到笼统的「需要登录」，
+        // 连原始错误码都看不到，完全没法排查。
+        if (reason != null && !reason.isEmpty()) {
+            b.setNeutralButton("技术细节", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int which) {
+                    showDetail(reason);
+                }
+            });
+        }
+        b.show();
     }
 
     /**
