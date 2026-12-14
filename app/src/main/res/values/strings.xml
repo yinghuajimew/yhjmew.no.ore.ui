@@ -83,7 +83,6 @@
     <string name="msg_download_threads">%1$d connections</string>
     <string name="err_version_too_old">Only Minecraft %1$s and above are supported</string>
     <string name="err_no_download_link">No download link</string>
-    <string name="err_no_onedrive_link_hint">This version has no OneDrive mirror. Only OneDrive is usable inside the app.</string>
     <string name="err_resume_lookup">Could not fetch version info, cannot resume</string>
     <string name="log_dl_resume_from">Resuming from </string>
     <string name="log_dl_size_found">Found size: %1$s</string>
@@ -502,4 +501,5 @@
     <string name="msg_download_cancelling">Cancelling…</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">Done</string>
+    <string name="err_no_mirror_hint">No mirror is available for this version yet (cloud share / relay / direct link). Try again once the upstream source adds one.</string>
 </resources>

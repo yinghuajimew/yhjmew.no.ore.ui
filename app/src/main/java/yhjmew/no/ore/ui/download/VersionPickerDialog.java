@@ -34,11 +34,11 @@ import java.util.List;
  * <ul>
  *   <li>只显示正式版，测试版一律不列 —— SO 不支持测试版；</li>
  *   <li>最低 1.21，更低的版本没有对应特征码；</li>
- *   <li>只用 OneDrive 那条链 —— 其余是国内网盘，要么得登录，
- *       要么只能在自家 App 里下。</li>
+ *   <li>镜像来自版本源给的 {@code link} 字段，可能是 OneDrive 中转、
+ *       夸克 / UC / 光鸭 / 123 的分享，也可能是直链 —— 由 MirrorLink 统一识别。</li>
  * </ul>
  *
- * <p>点某个版本不直接开下，先弹确认框，避免用户误触下载几百 MB。
+ * <p>点某个版本后先让用户选下载来源，再开下 —— 一个包 700MB+，误触代价太大。
  */
 public final class VersionPickerDialog {
 
@@ -531,13 +531,19 @@ public final class VersionPickerDialog {
         return "32-bit (armv7)";
     }
 
-    /** 点版本不直接下，先确认 —— 一个包 700MB+，误触代价太大 */
+    /**
+     * 这个版本没有任何可用镜像时的提示。
+     *
+     * <p>以前这里说「应用内只能走 OneDrive，其余网盘需登录」—— 那是
+     * 只接了 OneDrive 时的文案，现在四家网盘都接了，这句话会误导用户
+     * 以为应用不支持其它网盘。
+     */
     private void confirmDownload(final VersionRepo.Entry e) {
         // 只要有任何一条可用镜像（直链 / 网盘分享 / OpenList slug）就允许下
         if (MirrorLink.of(e).isEmpty()) {
             new AlertDialog.Builder(activity)
                     .setTitle(activity.getString(R.string.err_no_download_link))
-                    .setMessage(activity.getString(R.string.err_no_onedrive_link_hint))
+                    .setMessage(activity.getString(R.string.err_no_mirror_hint))
                     .setPositiveButton(activity.getString(R.string.btn_ok), null)
                     .show();
             return;

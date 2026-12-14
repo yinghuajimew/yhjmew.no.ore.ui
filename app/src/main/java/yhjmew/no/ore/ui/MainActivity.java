@@ -1212,7 +1212,7 @@ public class MainActivity extends AppCompatActivity {
                             + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
 
                     // 下载并发三项已经在设置界面里即时生效（ThreadPicker 的
-                    // 回调里直接写进 DownloadConfig），确定按钮这里不用再读一遍。
+                    // 回调里直接写进 DownloadConfig），「完成」按钮这里不用再读一遍。
                 })
                 .create();
 
