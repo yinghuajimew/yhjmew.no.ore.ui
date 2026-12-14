@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -278,72 +279,288 @@ public class UpdateManager {
         checkUpdate(callback, false);  // 默认为自动检查
     }
 
+    /**
+     * 下载更新包。
+     *
+     * <p>★ 走分片：以前是单连接顺序读流，大包要下很久，服务器限速时也没辙。
+     * 现在复用 {@link SegmentIo}，切成 N 段并发拉，N 取自设置
+     * （{@link DownloadConfig#getThreads}）。
+     *
+     * <p>三处关键：
+     * <ul>
+     *   <li>每段一个独立的 AtomicLong。SegmentIo.fetch 里是 counter.set(pos)
+     *       而不是累加，共用同一个计数器会互相覆盖，进度直接乱掉。</li>
+     *   <li>服务器不认 Range 时抛 RangeUnsupported，这里降级单段重来，而不是报错。</li>
+     *   <li>探测没拿到总长、下载中从 Content-Range 补到了（SizeDiscovered），
+     *       按真实总长重新分段。</li>
+     * </ul>
+     */
     public void downloadApk(final String downloadUrl, final String fileName) {
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    File downloadDir =
-                            new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates");
-                    if (!downloadDir.exists()) {
-                        downloadDir.mkdirs();
+                    downloadApkSegment(downloadUrl, fileName);
+                } catch (SegmentIo.RangeUnsupported ru) {
+                    notifyLog("服务器不支持 Range，改单段下载");
+                    try {
+                        downloadApkSegment(downloadUrl, fileName, true);
+                    } catch (Exception e) {
+                        failDownload(fileName, e);
                     }
-
-                    File apkFile = new File(downloadDir, fileName);
-                    if (apkFile.exists()) {
-                        apkFile.delete();
-                    }
-
-                    Request request = new Request.Builder()
-                            .url(downloadUrl)
-                            .addHeader("User-Agent", "OreUI-Remover/" + getCurrentVersion())
-                            .build();
-
-                    Response response = okHttpClient.newCall(request).execute();
-
-                    if (!response.isSuccessful()) {
-                        response.close();
-                        notifyDownloadError(context.getString(R.string.err_download_server) + response.code());
-                        return;
-                    }
-
-                    long fileLength = response.body().contentLength();
-                    InputStream is = response.body().byteStream();
-                    FileOutputStream fos = new FileOutputStream(apkFile);
-
-                    showDownloadNotification(0, (int) fileLength);
-
-                    byte[] buffer = new byte[8192];
-                    int bytesRead;
-                    long totalBytesRead = 0;
-                    long lastUpdateTime = 0;
-
-                    while ((bytesRead = is.read(buffer)) != -1) {
-                        fos.write(buffer, 0, bytesRead);
-                        totalBytesRead += bytesRead;
-
-                        long currentTime = System.currentTimeMillis();
-                        if (currentTime - lastUpdateTime > 500) {
-                            notifyDownloadProgress((int) totalBytesRead, (int) fileLength);
-                            updateDownloadNotification((int) totalBytesRead, (int) fileLength);
-                            lastUpdateTime = currentTime;
-                        }
-                    }
-
-                    fos.flush();
-                    fos.close();
-                    is.close();
-                    response.close();
-
-                    cancelNotification();
-                    notifyDownloadComplete(apkFile);
-
                 } catch (Exception e) {
-                    cancelNotification();
-                    notifyDownloadError(context.getString(R.string.err_download_failed) + e.getMessage());
+                    failDownload(fileName, e);
                 }
             }
         }).start();
+    }
+
+    private void failDownload(String fileName, Exception e) {
+        File downloadDir =
+                new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates");
+        try {
+            File[] fs = downloadDir.listFiles();
+            if (fs != null) {
+                for (File f : fs) {
+                    if (f.getName().startsWith(fileName + ".part")) {
+                        f.delete();
+                    }
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        cancelNotification();
+        notifyDownloadError(context.getString(R.string.err_download_failed)
+                + (e.getMessage() == null ? e.toString() : e.getMessage()));
+    }
+
+    /** 真正的下载主体，可能抛 RangeUnsupported 让外层降级重试 */
+    private void downloadApkSegment(final String downloadUrl, final String fileName)
+            throws Exception {
+        downloadApkSegment(downloadUrl, fileName, false);
+    }
+
+    /** @param forceSingle true 表示忽略探测结果，强制单段（Range 不支持时降级用） */
+    private void downloadApkSegment(final String downloadUrl, final String fileName,
+                                    boolean forceSingle) throws Exception {
+
+        File downloadDir =
+                new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "updates");
+        if (!downloadDir.exists()) {
+            downloadDir.mkdirs();
+        }
+
+        File apkFile = new File(downloadDir, fileName);
+        if (apkFile.exists()) {
+            apkFile.delete();
+        }
+
+        final String ua = "OreUI-Remover/" + getCurrentVersion();
+        final int wantSegs = DownloadConfig.getThreads(context);
+
+        final java.util.concurrent.atomic.AtomicBoolean stop =
+                new java.util.concurrent.atomic.AtomicBoolean(false);
+        final java.util.concurrent.atomic.AtomicReference<Exception> err =
+                new java.util.concurrent.atomic.AtomicReference<Exception>();
+        final java.util.concurrent.atomic.AtomicReference<Long> found =
+                new java.util.concurrent.atomic.AtomicReference<Long>();
+
+        final java.util.List<HttpURLConnection> conns =
+                java.util.Collections.synchronizedList(new ArrayList<HttpURLConnection>());
+
+        SegmentIo.ConnHook hook = new SegmentIo.ConnHook() {
+            @Override
+            public void onOpen(HttpURLConnection conn) {
+                conns.add(conn);
+            }
+
+            @Override
+            public void onClose(HttpURLConnection conn) {
+                try {
+                    conns.remove(conn);
+                } catch (Exception ignore) {
+                }
+            }
+        };
+        final SegmentIo.CancelCheck cancel = new SegmentIo.CancelCheck() {
+            @Override
+            public boolean cancelled() {
+                return stop.get();
+            }
+        };
+
+        // ---- 1) 探测 ----
+        SegmentIo.Probe probe = SegmentIo.probe(downloadUrl, ua, hook, cancel);
+        long total = probe.total;
+
+        int segs = (!forceSingle && probe.ranges && total > 0) ? wantSegs : 1;
+        // 小包不值得拆：握手开销比省下的时间还多
+        if (segs > 1 && total < segs * 256L * 1024L) {
+            segs = 1;
+        }
+        if (segs < 1) {
+            segs = 1;
+        }
+
+        notifyLog("下载分片: " + segs + " 段, 总长 " + total
+                + (probe.ranges ? "" : " (服务器不支持 Range)"));
+
+        showDownloadNotification(0, (int) Math.max(total, 0));
+
+        // ---- 2) 并发拉各段 ----
+        final long[] starts = new long[segs];
+        final long[] lens = new long[segs];
+        final java.util.concurrent.atomic.AtomicLong[] done =
+                new java.util.concurrent.atomic.AtomicLong[segs];
+        final File[] parts = new File[segs];
+        for (int i = 0; i < segs; i++) {
+            starts[i] = SegmentIo.spanStart(total, segs, i);
+            lens[i] = SegmentIo.spanLength(total, segs, i);
+            parts[i] = new File(apkFile.getParentFile(), apkFile.getName() + ".part" + i);
+            done[i] = new java.util.concurrent.atomic.AtomicLong(
+                    parts[i].isFile() ? parts[i].length() : 0);
+        }
+
+        final int segsFinal = segs;
+        final long totalFinal = total;
+        final java.util.concurrent.CountDownLatch latch =
+                new java.util.concurrent.CountDownLatch(segs);
+
+        for (int i = 0; i < segs; i++) {
+            final int idx = i;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        int tries = 0;
+                        while (!stop.get()) {
+                            try {
+                                SegmentIo.fetch(downloadUrl, ua, parts[idx], starts[idx],
+                                        lens[idx], done[idx], segsFinal > 1, cancel, hook,
+                                        totalFinal > 0);
+                                return;
+                            } catch (SegmentIo.RangeUnsupported ru) {
+                                // 把异常交给外层：它要据此清掉分段、降级单段重来。
+                                // 这里只 return 的话外层收不到，会当成普通失败。
+                                err.compareAndSet(null, ru);
+                                stop.set(true);
+                                return;
+                            } catch (SegmentIo.SizeDiscovered sd) {
+                                stop.set(true);
+                                found.compareAndSet(null, Long.valueOf(sd.total));
+                                return;
+                            } catch (Exception e) {
+                                if (stop.get()) {
+                                    return;
+                                }
+                                tries++;
+                                if (tries > 3) {
+                                    err.compareAndSet(null, e);
+                                    stop.set(true);
+                                    return;
+                                }
+                                try {
+                                    Thread.sleep(1000L << Math.min(tries - 1, 3));
+                                } catch (InterruptedException ie) {
+                                    return;
+                                }
+                            }
+                        }
+                    } finally {
+                        latch.countDown();
+                    }
+                }
+            }, "upd-seg-" + i).start();
+        }
+
+        // ---- 3) 等进度 ----
+        long lastTick = 0;
+        while (true) {
+            if (found.get() != null) {
+                stop.set(true);
+                abortAll(conns);
+                latch.await(3, TimeUnit.SECONDS);
+                throw new SegmentIo.SizeDiscovered(found.get().longValue());
+            }
+            Exception e = err.get();
+            if (e != null) {
+                abortAll(conns);
+                throw e;
+            }
+
+            long sum = 0;
+            for (int i = 0; i < segsFinal; i++) {
+                sum += done[i].get();
+            }
+            long now = System.currentTimeMillis();
+            if (now - lastTick > 500) {
+                int max = (int) Math.max(totalFinal, 0);
+                notifyDownloadProgress((int) Math.min(sum, Integer.MAX_VALUE), max);
+                updateDownloadNotification((int) Math.min(sum, Integer.MAX_VALUE), max);
+                lastTick = now;
+            }
+
+            if (latch.getCount() == 0) {
+                break;
+            }
+            if (!latch.await(120, TimeUnit.MILLISECONDS)) {
+                // 继续轮询
+            }
+        }
+
+        latch.await(3, TimeUnit.SECONDS);
+
+        if (err.get() != null) {
+            throw err.get();
+        }
+
+        // ---- 4) 拼接 ----
+        if (segsFinal > 1) {
+            notifyLog("正在合并 " + segsFinal + " 个分段...");
+            boolean ok = SegmentIo.merge(apkFile, parts, totalFinal, cancel,
+                    new SegmentIo.Progress() {
+                        @Override
+                        public void onMerged(long merged, long t) {
+                        }
+                    });
+            if (!ok) {
+                throw new Exception("merge cancelled");
+            }
+            for (File p : parts) {
+                if (p != null && p.isFile()) {
+                    p.delete();
+                }
+            }
+        } else {
+            File p0 = parts[0];
+            if (p0 == null || !p0.isFile()) {
+                throw new Exception("no data downloaded");
+            }
+            if (apkFile.exists()) {
+                apkFile.delete();
+            }
+            if (!p0.renameTo(apkFile)) {
+                SegmentIo.copy(p0, apkFile);
+                p0.delete();
+            }
+        }
+
+        cancelNotification();
+        notifyDownloadComplete(apkFile);
+    }
+
+    /** 把还挂着的连接全部掐掉，read() 才会立刻返回而不是等超时 */
+    private static void abortAll(java.util.List<HttpURLConnection> conns) {
+        java.util.List<HttpURLConnection> copy;
+        synchronized (conns) {
+            copy = new ArrayList<HttpURLConnection>(conns);
+        }
+        for (HttpURLConnection c : copy) {
+            try {
+                c.disconnect();
+            } catch (Exception ignore) {
+            }
+        }
     }
 
     private void parseUpdateResponse(String json, String currentVersion, boolean isManual) {
