@@ -508,4 +508,13 @@
     <string name="msg_cloud_threads_hint">單一檔案，用於夸克 / UC / 光鴨 / 123 等網盤。這些 CDN 對單一連線限速很兇，段數越多越快。預設 32；填 1 等於不分片。</string>
     <string name="title_max_tasks">同時下載數量</string>
     <string name="msg_max_tasks_hint">同時下幾個檔案。受記憶體和磁碟限制，跟網速無關。預設 3。</string>
+    <string name="title_cloud_accounts">網盤帳號</string>
+    <string name="msg_cloud_accounts_hint">這四家的下載位址都要求登入。登入資訊只存在本機加密儲存裡，不會上傳。點一下開始登入，已登入的點一下是登出。</string>
+    <string name="msg_cloud_logged_in">已登入</string>
+    <string name="msg_cloud_not_logged_in">未登入</string>
+    <string name="title_cloud_logout">登出 %1$s 登入</string>
+    <string name="msg_cloud_logout_confirm">會清掉本機儲存的登入資訊，之後需要重新登入才能下載。</string>
+    <string name="btn_cloud_logout">登出登入</string>
+    <string name="log_cloud_logged_in">已登入 %1$s</string>
+    <string name="log_cloud_logged_out">已登出 %1$s</string>
 </resources>

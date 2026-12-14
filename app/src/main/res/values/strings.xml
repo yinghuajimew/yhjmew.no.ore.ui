@@ -471,4 +471,13 @@
     <string name="msg_cloud_threads_hint">Per file, for Quark / UC / Guangya / 123. These CDNs throttle each connection hard, so more segments means more speed. 32 is the default; 1 disables splitting.</string>
     <string name="title_max_tasks">Simultaneous downloads</string>
     <string name="msg_max_tasks_hint">How many files download at once. Limited by memory and disk, not by network. 3 is the default.</string>
+    <string name="title_cloud_accounts">Cloud accounts</string>
+    <string name="msg_cloud_accounts_hint">All four providers require sign-in for download links. Credentials are stored only in this device's encrypted storage and are never uploaded. Tap to sign in; tap again to sign out.</string>
+    <string name="msg_cloud_logged_in">Signed in</string>
+    <string name="msg_cloud_not_logged_in">Not signed in</string>
+    <string name="title_cloud_logout">Sign out of %1$s</string>
+    <string name="msg_cloud_logout_confirm">This removes the saved credentials from this device. You will need to sign in again to download.</string>
+    <string name="btn_cloud_logout">Sign out</string>
+    <string name="log_cloud_logged_in">Signed in to %1$s</string>
+    <string name="log_cloud_logged_out">Signed out of %1$s</string>
 </resources>

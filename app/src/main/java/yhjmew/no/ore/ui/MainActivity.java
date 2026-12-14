@@ -794,6 +794,80 @@ public class MainActivity extends AppCompatActivity {
                 DownloadConfig.getMaxTasks(this),
                 value -> DownloadConfig.setMaxTasks(MainActivity.this, value));
 
+        // ---------- 网盘账号 ----------
+        // 四家的直链都要求登录态（实测：夸克/UC 回 31001，光鸭看分享者设置，
+        // 123 必须先转存）。所以这里给出登录/登出入口，并显示当前状态。
+        View loginDivider = new View(this);
+        android.widget.LinearLayout.LayoutParams ldp =
+                new android.widget.LinearLayout.LayoutParams(
+                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1);
+        ldp.topMargin = (int) (12 * density);
+        ldp.bottomMargin = (int) (8 * density);
+        loginDivider.setLayoutParams(ldp);
+        loginDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+        container.addView(loginDivider);
+
+        android.widget.TextView tvLoginTitle = new android.widget.TextView(this);
+        tvLoginTitle.setText(getString(R.string.title_cloud_accounts));
+        tvLoginTitle.setTextSize(16f);
+        tvLoginTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvLoginTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvLoginTitle.setPadding(0, 0, 0, (int) (4 * density));
+        container.addView(tvLoginTitle);
+
+        android.widget.TextView tvLoginHint = new android.widget.TextView(this);
+        tvLoginHint.setText(getString(R.string.msg_cloud_accounts_hint));
+        tvLoginHint.setTextSize(11f);
+        tvLoginHint.setTextColor(android.graphics.Color.parseColor("#888888"));
+        tvLoginHint.setPadding(0, 0, 0, (int) (8 * density));
+        container.addView(tvLoginHint);
+
+        for (final yhjmew.no.ore.ui.cloud.CloudLink.Platform p
+                : new yhjmew.no.ore.ui.cloud.CloudLink.Platform[]{
+                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
+                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC,
+                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.GUANGYA,
+                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.PAN123}) {
+
+            final boolean logged =
+                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.isLoggedIn(p);
+            final android.widget.TextView[] valueView = new android.widget.TextView[1];
+
+            container.addView(buildSettingRow(
+                    p.label,
+                    logged ? getString(R.string.msg_cloud_logged_in)
+                            : getString(R.string.msg_cloud_not_logged_in),
+                    valueView,
+                    v -> {
+                        if (logged) {
+                            // 已登录：点了就是退出。用弹窗确认，避免误触后
+                            // 要重新走一遍登录流程。
+                            new android.app.AlertDialog.Builder(MainActivity.this)
+                                    .setTitle(getString(R.string.title_cloud_logout, p.label))
+                                    .setMessage(getString(R.string.msg_cloud_logout_confirm))
+                                    .setPositiveButton(getString(R.string.btn_cloud_logout),
+                                            (d, w) -> {
+                                                yhjmew.no.ore.ui.cloud.CloudLoginDialog.logout(
+                                                        MainActivity.this, p,
+                                                        yhjmew.no.ore.ui.cloud.CloudMirrorResolver.store());
+                                                printLog(getString(R.string.log_cloud_logged_out, p.label));
+                                                showSettingsDialog();
+                                            })
+                                    .setNegativeButton(getString(R.string.btn_cancel), null)
+                                    .show();
+                        } else {
+                            new yhjmew.no.ore.ui.cloud.CloudLoginDialog(
+                                    MainActivity.this, p,
+                                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.store(),
+                                    cookie -> {
+                                        if (cookie != null && !cookie.isEmpty()) {
+                                            printLog(getString(R.string.log_cloud_logged_in, p.label));
+                                            showSettingsDialog();
+                                        }
+                                    }).show();
+                        }
+                    }));
+        }
         // ---------- 免责说明 ----------
         View discDivider = new View(this);
         android.widget.LinearLayout.LayoutParams ddp = new android.widget.LinearLayout.LayoutParams(
