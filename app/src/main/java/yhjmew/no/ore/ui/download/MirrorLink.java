@@ -38,13 +38,13 @@ public final class MirrorLink {
         DIRECT
     }
 
-    final Kind kind;
+    public final Kind kind;
     /** OPENLIST 时是 slug；CLOUD 时是原始分享链接；DIRECT 时是直链 */
-    final String value;
+    public final String value;
     /** 来自哪个网盘分组，用于给用户显示 */
-    final String providerName;
+    public final String providerName;
     /** CLOUD 时非 null */
-    final CloudLink cloudLink;
+    public final CloudLink cloudLink;
 
     private MirrorLink(Kind kind, String value, String providerName, CloudLink cloudLink) {
         this.kind = kind;
