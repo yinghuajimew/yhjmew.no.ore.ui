@@ -2,16 +2,19 @@ package yhjmew.no.ore.ui.cloud;
 
 import android.content.Context;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * 把「一条网盘分享链接」解析成可下载的直链。
+ * 网盘分享的入口层。
  *
- * <p>这层存在的理由：{@code VersionRepo} 属于 download 包，不该直接依赖
- * cloud 包的 Provider 实现；cloud 包也不该知道版本源的存在。中间放一个
- * 静态入口，两边只依赖这一个类。
+ * <p>职责边界：{@code VersionRepo} 在 download 包，不该直接依赖 cloud 包的
+ * Provider 实现；cloud 包也不该知道版本源的存在。两边只依赖这一个入口。
  *
- * <p>上下文（CredentialStore 需要 Context）通过 {@link #init} 注入一次。
- * 没初始化时游客解析仍可用，只是登录相关的会失败 —— 不让一个初始化遗漏
- * 把整条链路拖死。
+ * <p>为什么拆成「列出」和「取直链」两步：分享里可能有好几个候选文件
+ * （见 {@link CloudFileFilter}），让用户看到并自己挑比替他猜更可靠 ——
+ * 猜错了要下 700MB 才发现不对。另外「需要登录」是可以补救的失败，
+ * 调用方拿到原因后能引导用户去登，而不是直接报错了事。
  */
 public final class CloudMirrorResolver {
 
@@ -20,7 +23,7 @@ public final class CloudMirrorResolver {
     private CloudMirrorResolver() {
     }
 
-    /** 在 Application 或主 Activity 启动时调一次即可 */
+    /** 在 Application 或主 Activity 启动时调一次 */
     public static synchronized void init(Context context) {
         if (store == null && context != null) {
             store = new CredentialStore(context.getApplicationContext());
@@ -47,55 +50,158 @@ public final class CloudMirrorResolver {
         }
     }
 
-    /**
-     * 解析出一条直链。失败返回 null，由调用方回落到下一条镜像。
-     *
-     * <p>为什么吞异常：镜像列表里通常有好几条，一条挂了应该继续试下一条。
-     * 真正的错误信息由 {@link #lastError} 保留，全部失败后由上层统一提示。
-     */
-    public static String resolve(CloudLink link) {
-        if (link == null) {
-            lastError = "链接为空";
-            return null;
+    /** 列出结果：要么拿到候选文件，要么拿到原因 */
+    public static final class Listing {
+        public final CloudLink link;
+        public final ShareSession session;
+        /** 已展开、已按优先级排序、已排除 .apks */
+        public final List<CloudEntry> files;
+        /** 失败原因；成功时为 null */
+        public final String error;
+        /** 失败原因归类，调用方可据此引导登录 */
+        public final CloudException.Reason reason;
+
+        private Listing(CloudLink link, ShareSession session, List<CloudEntry> files,
+                        String error, CloudException.Reason reason) {
+            this.link = link;
+            this.session = session;
+            this.files = files;
+            this.error = error;
+            this.reason = reason;
         }
-        CloudProvider provider = providerFor(link.platform);
-        if (provider == null) {
-            lastError = "不支持的网盘";
-            return null;
+
+        public boolean ok() {
+            return error == null && files != null && !files.isEmpty();
         }
-        try {
-            final ShareSession session = provider.openShare(link);
-            // 递归展开（分享可能是个文件夹），并排除 .apks 官方分包
-            CloudFileFlattener flattener = new CloudFileFlattener(
-                    new CloudFileFlattener.Fetcher() {
-                        @Override
-                        public java.util.List<CloudEntry> list(String parentId)
-                                throws CloudException {
-                            return provider.list(session, parentId);
-                        }
-                    });
-            java.util.List<CloudEntry> files = flattener.flatten(session.rootId);
-            if (files.isEmpty()) {
-                lastError = "分享里没有可处理的 APK（.apks 官方分包不支持）";
-                return null;
-            }
-            CloudEntry target = files.get(0);
-            DownloadTarget t = provider.resolve(session, target);
-            lastError = null;
-            return t.url;
-        } catch (CloudException e) {
-            lastError = e.message;
-            return null;
-        } catch (Exception e) {
-            lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
-            return null;
+
+        public boolean needsLogin() {
+            return reason == CloudException.Reason.LOGIN_REQUIRED
+                    || reason == CloudException.Reason.CREDENTIAL_EXPIRED;
         }
     }
 
-    private static volatile String lastError;
+    /**
+     * 打开分享并展开目录。
+     *
+     * <p>列目录：夸克/UC/光鸭在游客身份下都能列，所以这一步通常不会因为
+     * 没登录而失败；真正需要登录的是取直链。
+     */
+    public static Listing open(CloudLink link) {
+        if (link == null) {
+            return new Listing(null, null, null, "链接为空", CloudException.Reason.UNKNOWN);
+        }
+        final CloudProvider provider = providerFor(link.platform);
+        if (provider == null) {
+            return new Listing(link, null, null, "不支持的网盘", CloudException.Reason.UNKNOWN);
+        }
+        try {
+            final ShareSession session = provider.openShare(link);
+            CloudFileFlattener flattener = new CloudFileFlattener(
+                    new CloudFileFlattener.Fetcher() {
+                        @Override
+                        public List<CloudEntry> list(String parentId) throws CloudException {
+                            return provider.list(session, parentId);
+                        }
+                    });
+            List<CloudEntry> files = flattener.flatten(session.rootId);
+            if (files.isEmpty()) {
+                return new Listing(link, session, files,
+                        "分享里没有可处理的 APK（.apks 官方分包不支持）",
+                        CloudException.Reason.UNKNOWN);
+            }
+            return new Listing(link, session, files, null, null);
+        } catch (CloudException e) {
+            return new Listing(link, null, null, e.message, e.reason);
+        } catch (Exception e) {
+            return new Listing(link, null, null,
+                    e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    CloudException.Reason.UNKNOWN);
+        }
+    }
 
-    /** 最近一次解析失败的原因，供上层拼提示 */
+    /** 取直链的结果 */
+    public static final class Target {
+        public final DownloadTarget target;
+        public final String error;
+        public final CloudException.Reason reason;
+
+        private Target(DownloadTarget t, String error, CloudException.Reason reason) {
+            this.target = t;
+            this.error = error;
+            this.reason = reason;
+        }
+
+        public boolean ok() {
+            return target != null;
+        }
+
+        public boolean needsLogin() {
+            return reason == CloudException.Reason.LOGIN_REQUIRED
+                    || reason == CloudException.Reason.CREDENTIAL_EXPIRED;
+        }
+    }
+
+    public static Target resolveTarget(ShareSession session, CloudEntry entry) {
+        if (session == null || entry == null) {
+            return new Target(null, "参数为空", CloudException.Reason.UNKNOWN);
+        }
+        CloudProvider provider = providerFor(session.platform);
+        if (provider == null) {
+            return new Target(null, "不支持的网盘", CloudException.Reason.UNKNOWN);
+        }
+        try {
+            DownloadTarget t = provider.resolve(session, entry);
+            return new Target(t, null, null);
+        } catch (CloudException e) {
+            return new Target(null, e.message, e.reason);
+        } catch (Exception e) {
+            return new Target(null, e.getClass().getSimpleName() + ": " + e.getMessage(),
+                    CloudException.Reason.UNKNOWN);
+        }
+    }
+
+    /**
+     * 一步到位：解析出第一条可下文件的直链。
+     *
+     * <p>给不需要让用户挑文件的地方用（比如版本源的镜像自动选择）。
+     * 失败原因通过 {@link #lastError()} 取。
+     */
+    public static String resolve(CloudLink link) {
+        Listing l = open(link);
+        if (!l.ok()) {
+            lastError = l.error;
+            lastReason = l.reason;
+            return null;
+        }
+        Target t = resolveTarget(l.session, l.files.get(0));
+        if (!t.ok()) {
+            lastError = t.error;
+            lastReason = t.reason;
+            return null;
+        }
+        lastError = null;
+        lastReason = null;
+        return t.target.url;
+    }
+
+    private static volatile String lastError;
+    private static volatile CloudException.Reason lastReason;
+
     public static String lastError() {
         return lastError;
+    }
+
+    public static CloudException.Reason lastReason() {
+        return lastReason;
+    }
+
+    /** 某家是否已登录（供设置页显示） */
+    public static boolean isLoggedIn(CloudLink.Platform platform) {
+        return store != null && store.has(platform);
+    }
+
+    /** 未使用的占位，避免 IDE 提示 —— 列表为空时的兜底 */
+    static List<CloudEntry> empty() {
+        return new ArrayList<CloudEntry>();
     }
 }

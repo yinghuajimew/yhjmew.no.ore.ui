@@ -100,6 +100,10 @@ public class MainActivity extends AppCompatActivity {
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
+        // 网盘凭证存储需要 Context，在这里初始化一次。
+        // 加密存储不可用时不应影响主流程 —— 只是登录功能不可用。
+        yhjmew.no.ore.ui.cloud.CloudMirrorResolver.init(this);
+
         signatureManager = new SignatureManager(this);
         packageDetector = new PackageDetector(this);
         apkProcessor =

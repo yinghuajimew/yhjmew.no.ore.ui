@@ -410,10 +410,13 @@ public final class VersionRepo {
                     case OPENLIST:
                         return resolveDirectLink(m.value);
                     case CLOUD:
-                        // 网盘客户端由调用方注入，见 CloudMirrorResolver
                         String direct = CloudMirrorResolver.resolve(m.cloudLink);
                         if (direct == null || direct.isEmpty()) {
-                            throw new Exception("cloud resolve empty");
+                            // 把具体原因带出去：四家取直链都要登录，报
+                            // "cloud resolve empty" 用户完全不知道该干什么
+                            String why = CloudMirrorResolver.lastError();
+                            throw new Exception(m.displayName()
+                                    + (why == null || why.isEmpty() ? " 解析失败" : "：" + why));
                         }
                         return direct;
                     default:
