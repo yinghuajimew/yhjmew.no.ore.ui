@@ -1,6 +1,7 @@
 package yhjmew.no.ore.ui.download;
 
 import yhjmew.no.ore.ui.R;
+import yhjmew.no.ore.ui.cloud.CloudMirrorResolver;
 
 
 
@@ -371,31 +372,78 @@ public final class VersionRepo {
         }
         return link;
     }
+    /**
+     * 把这个版本的所有可用下载途径解析成直链。
+     *
+     * <p>上游的 {@code link} 字段会混放多种来源：OpenList 的 slug、夸克/UC/123
+     * 的分享链接，偶尔还有直接给出的直链。原来的实现只看 {@code OneDrive}
+     * 一组，并把值一律当 slug 处理 —— 上游一旦换成别的网盘，那个版本在
+     * App 里就整个不可用。
+     *
+     * <p>这里逐条尝试，第一条成功就用：
+     * <ol>
+     *   <li>直链：直接用</li>
+     *   <li>网盘分享：交给 cloud 包自己解析</li>
+     *   <li>OpenList slug：问 /api/get_link</li>
+     * </ol>
+     *
+     * @param entry 版本条目
+     * @param onProgress 解析进度文字回调，可为 null
+     * @return 直链 URL
+     * @throws Exception 所有途径都失败；消息里带上最后一次失败的原因
+     */
+    public static String resolveAny(Entry entry, ProgressLog onProgress) throws Exception {
+        java.util.List<MirrorLink> mirrors = MirrorLink.of(entry);
+        if (mirrors.isEmpty()) {
+            throw new Exception("no mirror link");
+        }
+
+        Exception last = null;
+        for (MirrorLink m : mirrors) {
+            try {
+                if (onProgress != null) {
+                    onProgress.log("尝试 " + m.displayName());
+                }
+                switch (m.kind) {
+                    case DIRECT:
+                        return m.value;
+                    case OPENLIST:
+                        return resolveDirectLink(m.value);
+                    case CLOUD:
+                        // 网盘客户端由调用方注入，见 CloudMirrorResolver
+                        String direct = CloudMirrorResolver.resolve(m.cloudLink);
+                        if (direct == null || direct.isEmpty()) {
+                            throw new Exception("cloud resolve empty");
+                        }
+                        return direct;
+                    default:
+                        break;
+                }
+            } catch (Exception e) {
+                last = e;
+            }
+        }
+        throw last == null ? new Exception("no downloadable mirror") : last;
+    }
+
+    /** 进度文字回调 */
+    public interface ProgressLog {
+        void log(String message);
+    }
 
     /**
-     * 从 OneDrive 那组链接里取出 slug，没有就返回 null
+     * 从 OneDrive 那组链接里取出 slug，没有就返回 null。
+     *
+     * @deprecated 只看 OneDrive，遇到夸克/123 会漏。用 {@link #resolveAny}。
      */
+    @Deprecated
     public static String oneDriveSlug(Entry e) {
-        if (e == null || e.links == null) {
-            return null;
+        for (MirrorLink m : MirrorLink.of(e)) {
+            if (m.kind == MirrorLink.Kind.OPENLIST) {
+                return m.value;
+            }
         }
-        JSONObject od = e.links.optJSONObject("OneDrive");
-        if (od == null) {
-            return null;
-        }
-        // 优先 64 位，其次 32 位
-        String url = od.optString("ARMv8", "");
-        if (url.isEmpty()) {
-            url = od.optString("ARMv7", "");
-        }
-        if (url.isEmpty()) {
-            return null;
-        }
-        int idx = url.indexOf("/s/");
-        if (idx < 0) {
-            return null;
-        }
-        return url.substring(idx + 3);
+        return null;
     }
 
     // ---------------- 内部 ----------------

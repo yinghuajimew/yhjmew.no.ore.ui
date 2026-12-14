@@ -440,8 +440,8 @@ public final class VersionPickerDialog {
 
     /** 点版本不直接下，先确认 —— 一个包 700MB+，误触代价太大 */
     private void confirmDownload(final VersionRepo.Entry e) {
-        String slug = VersionRepo.oneDriveSlug(e);
-        if (slug == null) {
+        // 只要有任何一条可用镜像（直链 / 网盘分享 / OpenList slug）就允许下
+        if (MirrorLink.of(e).isEmpty()) {
             new AlertDialog.Builder(activity)
                     .setTitle(activity.getString(R.string.err_no_download_link))
                     .setMessage(activity.getString(R.string.err_no_onedrive_link_hint))

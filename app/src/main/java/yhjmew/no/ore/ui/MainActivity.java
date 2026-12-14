@@ -4,6 +4,7 @@ import yhjmew.no.ore.ui.apk.ApkProcessor;
 import yhjmew.no.ore.ui.apk.PackageDetector;
 import yhjmew.no.ore.ui.apk.SignatureManager;
 import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.MirrorLink;
 import yhjmew.no.ore.ui.download.DownloadManagerDialog;
 import yhjmew.no.ore.ui.download.VersionPickerDialog;
 import yhjmew.no.ore.ui.download.VersionRepo;
@@ -546,15 +547,21 @@ public class MainActivity extends AppCompatActivity {
         checkAndRequestPermissions();
 
         new VersionPickerDialog(this, entry -> {
-            final String slug = VersionRepo.oneDriveSlug(entry);
-            if (slug == null) {
-                printLog(getString(R.string.err_no_onedrive_link_hint));
+            if (MirrorLink.of(entry).isEmpty()) {
+                printLog(getString(R.string.err_no_download_link));
                 return;
             }
             printLog(getString(R.string.msg_searching) + entry.versionAll);
             new Thread(() -> {
                 try {
-                    final String direct = VersionRepo.resolveDirectLink(slug);
+                    // 上游的 link 字段可能给的是夸克 / 123 / UC 的分享链接，
+                    // 也可能仍是 OneDrive 的 OpenList slug —— 交给 resolveAny 逐条试
+                    final String direct = VersionRepo.resolveAny(entry, new VersionRepo.ProgressLog() {
+                        @Override
+                        public void log(final String message) {
+                            runOnUiThread(() -> printLog(message));
+                        }
+                    });
                     runOnUiThread(() -> {
                         // 先弹出下载页再开始，否则 refresh() 时 list 还是 null
                         new DownloadManagerDialog(MainActivity.this)

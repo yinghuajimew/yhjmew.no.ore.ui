@@ -6,7 +6,9 @@ android {
 
     defaultConfig {
         applicationId "yhjmew.no.ore.ui"
-        minSdkVersion 14
+        // 21 是 androidx.security:security-crypto（凭证加密存储）的下限。
+        // Android 5.0 以下设备占比已极低，且没有可靠的 Keystore。
+        minSdkVersion 21
         //noinspection ExpiredTargetSdkVersion
         targetSdkVersion 29
         versionCode 17
@@ -69,8 +71,5 @@ dependencies {
 
     // 网盘登录凭证：EncryptedSharedPreferences 用 Android Keystore 加密
     implementation("androidx.security:security-crypto:1.1.0")
-    // 系统 WebView 登录页
-    implementation("androidx.webkit:webkit:1.14.0")
-
     testImplementation("junit:junit:4.13.2")
 }

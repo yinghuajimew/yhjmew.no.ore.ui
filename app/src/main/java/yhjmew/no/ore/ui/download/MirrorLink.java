@@ -1,0 +1,142 @@
+package yhjmew.no.ore.ui.download;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import yhjmew.no.ore.ui.cloud.CloudLink;
+
+/**
+ * 版本源 {@code link} 字段的解析。
+ *
+ * <p>上游的 {@code link} 是个按网盘分组的对象，形如：
+ * <pre>
+ * {
+ *   "OneDrive": { "ARMv8": "https://bbk.endyun.ltd/s/1-26-60-4v8", "ARMv7": "..." },
+ *   "夸克":     { "ARMv8": "https://pan.quark.cn/s/xxxx", "ARMv7": "..." },
+ *   "123":      { "ARMv8": "https://www.123pan.com/s/xxxx", "ARMv7": "..." }
+ * }
+ * </pre>
+ *
+ * <p>原来的实现只看 {@code OneDrive}，并且一律当成 OpenList 的 slug 处理。
+ * 上游一旦把其他网盘的链接放进同一个字段，那些源在 App 里就完全不可用 ——
+ * 用户看到的只是「该版本没有 OneDrive 镜像」。
+ *
+ * <p>这里不做网盘名白名单：键名会变（"123" / "123网盘" / "123Pan"…），
+ * 但**值一定是链接**，按链接本身判断平台才可靠。
+ */
+public final class MirrorLink {
+
+    /** 这个链接该怎么下载 */
+    public enum Kind {
+        /** OpenList 的 slug，要再问一次 /api/get_link 换直链 */
+        OPENLIST,
+        /** 夸克 / UC / 123 的分享链接，走 cloud 包自己解析 */
+        CLOUD,
+        /** 已经在 links 里给了最终直链 */
+        DIRECT
+    }
+
+    final Kind kind;
+    /** OPENLIST 时是 slug；CLOUD 时是原始分享链接；DIRECT 时是直链 */
+    final String value;
+    /** 来自哪个网盘分组，用于给用户显示 */
+    final String providerName;
+    /** CLOUD 时非 null */
+    final CloudLink cloudLink;
+
+    private MirrorLink(Kind kind, String value, String providerName, CloudLink cloudLink) {
+        this.kind = kind;
+        this.value = value;
+        this.providerName = providerName;
+        this.cloudLink = cloudLink;
+    }
+
+    /** 能用来提示用户的名字，比如「夸克网盘」「OneDrive」 */
+    public String displayName() {
+        if (cloudLink != null) {
+            return cloudLink.platform.label;
+        }
+        return providerName == null || providerName.isEmpty() ? "镜像" : providerName;
+    }
+
+    /**
+     * 列出一个版本所有可用的下载途径，按优先级排好。
+     *
+     * <p>顺序：直接给的直链 > 网盘分享（自己解析）> OpenList slug（要二次请求）。
+     * 直链最省事；网盘分享次之；slug 要再发一次请求，最慢。
+     *
+     * @return 永不为 null，可能为空
+     */
+    public static List<MirrorLink> of(VersionRepo.Entry entry) {
+        List<MirrorLink> out = new ArrayList<MirrorLink>();
+        if (entry == null || entry.links == null) {
+            return out;
+        }
+
+        // 先挑 64 位，没有再用 32 位 —— 与原来一致
+        List<String> urls = new ArrayList<String>();
+        List<String> names = new ArrayList<String>();
+        java.util.Iterator<String> keys = entry.links.keys();
+        while (keys.hasNext()) {
+            String key = keys.next();
+            JSONObject group = entry.links.optJSONObject(key);
+            if (group == null) {
+                continue;
+            }
+            String url = group.optString("ARMv8", "");
+            if (url.isEmpty()) {
+                url = group.optString("ARMv7", "");
+            }
+            if (url.isEmpty()) {
+                continue;
+            }
+            urls.add(url);
+            names.add(key);
+        }
+
+        List<MirrorLink> openList = new ArrayList<MirrorLink>();
+        for (int i = 0; i < urls.size(); i++) {
+            String url = urls.get(i);
+            String name = names.get(i);
+
+            CloudLink cloud = CloudLink.parse(url);
+            if (cloud != null) {
+                out.add(new MirrorLink(Kind.CLOUD, url, name, cloud));
+                continue;
+            }
+            if (looksLikeDirect(url)) {
+                out.add(new MirrorLink(Kind.DIRECT, url, name, null));
+                continue;
+            }
+            // 其余当 OpenList slug：形如 /s/1-26-60-4v8
+            int idx = url.indexOf("/s/");
+            if (idx >= 0 && idx + 3 < url.length()) {
+                openList.add(new MirrorLink(Kind.OPENLIST, url.substring(idx + 3), name, null));
+            }
+        }
+
+        out.addAll(openList);
+        return out;
+    }
+
+    /**
+     * 判断是不是已经是可下载的直链。
+     *
+     * <p>只认明确的文件扩展名，避免把 OpenList 的分享页当成直链。
+     * 这个判断会随上游数据变化，所以 {@link Kind#DIRECT} 失败时要能回落。
+     */
+    static boolean looksLikeDirect(String url) {
+        if (url == null) {
+            return false;
+        }
+        String lower = url.toLowerCase();
+        int q = lower.indexOf('?');
+        if (q >= 0) {
+            lower = lower.substring(0, q);
+        }
+        return lower.endsWith(".apk") || lower.endsWith(".zip")
+                || lower.endsWith(".bin") || lower.endsWith(".7z");
+    }
+}

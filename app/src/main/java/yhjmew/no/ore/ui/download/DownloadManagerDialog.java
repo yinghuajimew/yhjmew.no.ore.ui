@@ -603,16 +603,16 @@ public final class DownloadManagerDialog {
                     return;
                 }
                 final VersionRepo.Entry e = entries.get(0);
-                final String slug = VersionRepo.oneDriveSlug(e);
-                if (slug == null) {
-                    toast(activity.getString(R.string.err_no_onedrive_link_hint));
+                if (MirrorLink.of(e).isEmpty()) {
+                    toast(activity.getString(R.string.err_no_download_link));
                     return;
                 }
                 new Thread(new Runnable() {
                     @Override
                     public void run() {
                         try {
-                            final String direct = VersionRepo.resolveDirectLink(slug);
+                            // 不再只看 OneDrive：上游的 link 里可能放夸克 / 123 / UC
+                            final String direct = VersionRepo.resolveAny(e, null);
                             activity.runOnUiThread(new Runnable() {
                                 @Override
                                 public void run() {
