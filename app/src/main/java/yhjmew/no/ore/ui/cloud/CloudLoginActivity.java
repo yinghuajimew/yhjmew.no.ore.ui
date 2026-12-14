@@ -267,11 +267,9 @@ public final class CloudLoginActivity extends Activity {
             // 把实际拿到的 cookie 名字列出来 —— 用户据此能看出到底缺哪个，
             // 也方便我们判断是「没登上」还是「取错了」
             String got = cookieNames(platform);
-            tvHint.setText("没检测到有效的登录状态。" + missing
-                    + (got.isEmpty() ? "
-当前没有读到任何 cookie。"
-                    : "
-已读到：" + got));
+            String why = got.isEmpty() ? "\n当前没有读到任何 cookie。"
+                    : "\n已读到：" + got;
+            tvHint.setText("没检测到有效的登录状态。" + missing + why);
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
