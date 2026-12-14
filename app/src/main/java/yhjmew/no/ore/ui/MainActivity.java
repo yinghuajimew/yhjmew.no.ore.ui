@@ -2024,10 +2024,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showCloudErrorDetail(String summary, final String detail) {
-        String text = summary + "
-
-" + getString(R.string.msg_error_technical) + "
-"
+        String text = summary + "\n\n" + getString(R.string.msg_error_technical) + "\n"
                 + (detail == null || detail.isEmpty()
                 ? getString(R.string.msg_error_no_detail) : detail);
         new android.app.AlertDialog.Builder(this)
