@@ -839,28 +839,8 @@ public class MainActivity extends AppCompatActivity {
                     printLog(getString(R.string.log_switched_to)
                             + apkProcessor.getSoDisplayName(apkProcessor.getCurrentSoType()));
 
-                    // ---- 下载线程数 ----
-                    int threads = DownloadConfig.getThreads(MainActivity.this);
-                    if (etCustom.getVisibility() == View.VISIBLE) {
-                        String typed = etCustom.getText().toString().trim();
-                        if (!typed.isEmpty()) {
-                            try {
-                                threads = Integer.parseInt(typed);
-                            } catch (NumberFormatException ignore) {
-                            }
-                        }
-                    } else {
-                        threads = pickedThreads[0];
-                    }
-                    int clamped = DownloadConfig.clamp(threads);
-                    if (clamped != threads) {
-                        // 越界了要说一声，别默默改成别的数字让人以为设置没生效
-                        printLog(getString(R.string.err_threads_range,
-                                DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
-                    }
-                    DownloadConfig.setThreads(MainActivity.this, clamped);
-                    printLog(getString(R.string.log_download_threads)
-                            + DownloadConfig.label(DownloadConfig.getThreads(MainActivity.this)));
+                    // 下载并发三项已经在设置界面里即时生效（ThreadPicker 的
+                    // 回调里直接写进 DownloadConfig），确定按钮这里不用再读一遍。
                 })
                 .setNegativeButton(getString(R.string.btn_cancel), null)
                 .create();
@@ -1194,42 +1174,6 @@ public class MainActivity extends AppCompatActivity {
         return i >= 0 && i + 1 < path.length() ? path.substring(i + 1) : path;
     }
 
-    /**
-     * 刷新线程预设按钮的选中外观。
-     *
-     * @param selected 选中的预设值；-1 表示选中「自定义」
-     */
-    private void refreshThreadPicks(java.util.List<android.widget.TextView> presets,
-                                    android.widget.TextView custom, int selected) {
-        int black = android.graphics.Color.parseColor("#000000");
-        int white = android.graphics.Color.WHITE;
-        int[] values = DownloadConfig.PRESETS;
-
-        for (int i = 0; i < presets.size() && i < values.length; i++) {
-            android.widget.TextView v = presets.get(i);
-            boolean on = values[i] == selected;
-            // 选中态：黑底白字，一眼看出当前用哪档；未选中回到描边样式
-            if (on) {
-                v.setBackgroundColor(black);
-                v.setTextColor(white);
-            } else {
-                v.setBackgroundResource(R.drawable.bg_black_border);
-                v.setTextColor(black);
-            }
-        }
-
-        if (custom != null) {
-            boolean on = selected < 0;
-            if (on) {
-                custom.setBackgroundColor(black);
-                custom.setTextColor(white);
-            } else {
-                custom.setBackgroundResource(R.drawable.bg_black_border);
-                custom.setTextColor(black);
-            }
-            custom.setText(getString(R.string.btn_threads_custom));
-        }
-    }
 
     private View buildSettingRow(String title, String value,
                                  android.widget.TextView[] outValue,
