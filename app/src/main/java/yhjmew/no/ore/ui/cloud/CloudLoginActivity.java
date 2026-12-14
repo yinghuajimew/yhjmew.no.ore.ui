@@ -252,12 +252,26 @@ public final class CloudLoginActivity extends Activity {
      * 就直说缺什么。
      */
     private void finishWithCredential() {
+        // 先把 WebView 的 cookie 落盘，再读。
+        // CookieManager 的内存态和磁盘态是分开的，不 flush 可能读到旧值。
+        try {
+            android.webkit.CookieManager.getInstance().flush();
+        } catch (Exception ignore) {
+        }
+
         final String cookie = collectCookie(platform);
         final String token = collectLocalStorage(platform);
 
         if (!looksLoggedIn(platform, cookie, token)) {
             String missing = missingHint(platform);
-            tvHint.setText("没检测到有效的登录状态。" + missing);
+            // 把实际拿到的 cookie 名字列出来 —— 用户据此能看出到底缺哪个，
+            // 也方便我们判断是「没登上」还是「取错了」
+            String got = cookieNames(platform);
+            tvHint.setText("没检测到有效的登录状态。" + missing
+                    + (got.isEmpty() ? "
+当前没有读到任何 cookie。"
+                    : "
+已读到：" + got));
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
@@ -334,6 +348,32 @@ public final class CloudLoginActivity extends Activity {
             }
         }
         return false;
+    }
+
+    /** 把各探针域上读到的 cookie 名字去重列出，用于诊断 */
+    private String cookieNames(CloudLink.Platform p) {
+        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<String>();
+        for (String probe : CloudLoginTargets.cookieProbes(p)) {
+            String raw = cm.getCookie(probe);
+            if (raw == null || raw.isEmpty()) {
+                continue;
+            }
+            for (String pair : raw.split(";")) {
+                int eq = pair.indexOf('=');
+                if (eq > 0) {
+                    names.add(pair.substring(0, eq).trim());
+                }
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String n : names) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(n);
+        }
+        return sb.toString();
     }
 
     /** 取目标域的 cookie，按名字去重后拼成一个 Cookie 头 */

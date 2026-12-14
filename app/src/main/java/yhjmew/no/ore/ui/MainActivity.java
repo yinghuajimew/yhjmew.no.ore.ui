@@ -274,6 +274,9 @@ public class MainActivity extends AppCompatActivity {
             if (cookie != null && pendingLoginPlatform != null) {
                 printLog(getString(R.string.log_cloud_logged_in,
                         pendingLoginPlatform.label));
+                // 把登录拿到的 cookie 名字打到日志。夸克取直链要求
+                // __pus 和 __puus 都在，缺了就能一眼看出是取漏了还是没登上。
+                printLog("Cookie: " + cookieNamesOf(cookie));
                 if (pendingShareLink != null) {
                     // 是下载途中被登录拦下的：重开那个分享，这次能拿到直链。
                     // 不自动替他选文件 —— 列表里可能有多个候选，让他自己确认。
@@ -1994,6 +1997,25 @@ public class MainActivity extends AppCompatActivity {
                 .setNegativeButton(getString(R.string.btn_install_later), null)
                 .setCancelable(false)
                 .show();
+    }
+
+    /** 从 Cookie 头里提取名字列表，只用于日志（不含值） */
+    private static String cookieNamesOf(String cookie) {
+        if (cookie == null || cookie.isEmpty()) {
+            return "(空)";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String pair : cookie.split(";")) {
+            int eq = pair.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(pair.substring(0, eq).trim());
+        }
+        return sb.length() == 0 ? "(空)" : sb.toString();
     }
 
     private void showErrorDialog(String title, String message) {
