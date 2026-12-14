@@ -3,7 +3,9 @@ name: Build Release APK
 on:
   push:
     tags:
-      - 'v*'
+      # 本项目的 tag 是 2.5 / 2.6 这种纯版本号，不带 v 前缀。
+      # 原配置写 'v*' 永远匹配不上，release 构建从未被触发过。
+      - '[0-9]*'
   workflow_dispatch:
 
 jobs:
