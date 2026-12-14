@@ -19,7 +19,9 @@ android {
     }
 
     signingConfigs {
-        release {
+        // MT 调试密钥（密码 android，公开的调试用密钥，不是发布密钥）。
+        // release 与 debug 共用，保证两种产物签名一致、能互相覆盖安装。
+        mt {
             storeFile file('mt.p12')
             storePassword 'android'
             keyAlias 'mt'
@@ -33,14 +35,19 @@ android {
             optimization {
                 enable = true
             }
-            signingConfig signingConfigs.release
+            signingConfig signingConfigs.mt
         }
         debug {
             optimization {
                 enable = true
             }
-            applicationIdSuffix '.debug'
-            versionNameSuffix '-debug'
+            // ★ 不设 applicationIdSuffix：现有发布流程产出的就是 debug 构建，
+            //   包名必须保持 yhjmew.no.ore.ui，否则装上去是另一个应用、覆盖不了旧版。
+            //
+            // ★ 用与 release 相同的 MT 密钥签名：旧 workflow 是编译完再用
+            //   apksigner 以 debug-mt.bks 重签，改用 gradle 内建签名后必须显式指定，
+            //   否则会落到 Android 默认调试密钥上 —— 签名不同同样装不上。
+            signingConfig signingConfigs.mt
         }
     }
 
