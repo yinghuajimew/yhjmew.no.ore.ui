@@ -53,13 +53,13 @@ public final class SegmentIo {
     // ---------------- 探测 ----------------
 
     /** 一次探测的结果 */
-    static final class Probe {
+    public static final class Probe {
         /** 总字节数；&lt;= 0 表示没探出来 */
-        long total = -1;
+        public long total = -1;
         /** 服务器认不认 Range（多段下载的前提） */
-        boolean ranges;
+        public boolean ranges;
         /** 最后一次的失败原因，方便日志 */
-        String lastError;
+        public String lastError;
     }
 
     /**
@@ -477,7 +477,7 @@ public final class SegmentIo {
         }
         if (!tmp.renameTo(target)) {
             // 少数 ROM 上 rename 会失败，退回复制
-          public   copy(tmp, target);
+            copy(tmp, target);
             tmp.delete();
         }
         if (!target.isFile() || target.length() == 0) {
