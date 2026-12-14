@@ -1,5 +1,8 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.SegmentIo;
+
 
 import android.app.Activity;
 import android.app.NotificationChannel;

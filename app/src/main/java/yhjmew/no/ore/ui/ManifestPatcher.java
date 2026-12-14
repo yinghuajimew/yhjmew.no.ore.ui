@@ -1,12 +1,13 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.utils.Utils;
+
 import android.content.Context;
 
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import yhjmew.no.ore.ui.utils.Utils;
 
 public class ManifestPatcher {
 

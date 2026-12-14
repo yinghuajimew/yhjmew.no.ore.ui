@@ -1,4 +1,8 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.MainActivity;
+import yhjmew.no.ore.ui.R;
+
 
 import android.app.Notification;
 import android.app.NotificationManager;
@@ -36,7 +40,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * 这不是致命错误 —— 段文件还在，已经写入的字节数也还在，
  * 重新连上从断点继续就行。
  */
-final class GameDownloader {
+public final class GameDownloader {
 
     private static final int MAX_RETRY = 5;
 

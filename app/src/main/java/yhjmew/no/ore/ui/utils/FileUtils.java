@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui.utils;
 
+import yhjmew.no.ore.ui.R;
+
 
 import android.content.Context;
 import android.net.Uri;
@@ -11,7 +13,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
 
-import yhjmew.no.ore.ui.R;
 
 
 public class FileUtils {

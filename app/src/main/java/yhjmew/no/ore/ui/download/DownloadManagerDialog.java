@@ -1,4 +1,8 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.MainActivity;
+import yhjmew.no.ore.ui.R;
+
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -33,7 +37,7 @@ import java.util.Set;
  * 以及还在跑的任务。只扫 apk 是不够的 —— 现在多段下载时成品要等全部
  * 拼完才出现，只认 apk 会导致"正在下载"的那一行根本不显示。
  */
-final class DownloadManagerDialog {
+public final class DownloadManagerDialog {
 
     private final Activity activity;
 

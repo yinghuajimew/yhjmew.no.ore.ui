@@ -1,4 +1,8 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.MainActivity;
+import yhjmew.no.ore.ui.R;
+
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -34,7 +38,7 @@ import java.util.List;
  *
  * <p>点某个版本不直接开下，先弹确认框，避免用户误触下载几百 MB。
  */
-final class VersionPickerDialog {
+public final class VersionPickerDialog {
 
     /** 选好版本并要求下载 */
     interface OnPickListener {

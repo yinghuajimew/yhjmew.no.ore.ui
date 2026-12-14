@@ -1,4 +1,7 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.R;
+
 
 
 import org.json.JSONArray;
@@ -29,7 +32,7 @@ import java.util.List;
  * 这种中转页，页面里的 Vue 会再调 {@code POST /api/get_link} 拿真正的
  * {@code o_link}。我们直接调这个接口，省掉解析 HTML。
  */
-final class VersionRepo {
+public final class VersionRepo {
 
     /**
      * 主域名 + 备用域名，前面的失败就试后面的
@@ -348,7 +351,7 @@ final class VersionRepo {
      *
      * @param slug 形如 {@code 1-26-60-4v8}
      */
-    static String resolveDirectLink(String slug) throws Exception {
+    public static String resolveDirectLink(String slug) throws Exception {
         String body = new JSONObject().put("s_link", slug).toString();
         String json = postJson(LINK_HOST + "/api/get_link", body);
 
@@ -370,7 +373,7 @@ final class VersionRepo {
     /**
      * 从 OneDrive 那组链接里取出 slug，没有就返回 null
      */
-    static String oneDriveSlug(Entry e) {
+    public static String oneDriveSlug(Entry e) {
         if (e == null || e.links == null) {
             return null;
         }

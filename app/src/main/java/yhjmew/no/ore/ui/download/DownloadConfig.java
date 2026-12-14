@@ -1,4 +1,7 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.R;
+
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -9,7 +12,7 @@ import android.content.SharedPreferences;
  * <p>为什么单独一个类：这三个数（默认值、上下限、档位）下载器和设置界面
  * 都要用，散在两边迟早对不上。之前 `SEGMENTS = 4` 是常量，用户无从调整。
  */
-final class DownloadConfig {
+public final class DownloadConfig {
 
     private static final String PREFS = "DownloadConfig";
     private static final String KEY_THREADS = "threads";
@@ -32,12 +35,12 @@ final class DownloadConfig {
     private DownloadConfig() {
     }
 
-    static int getThreads(Context ctx) {
+    public static int getThreads(Context ctx) {
         int v = prefs(ctx).getInt(KEY_THREADS, DEFAULT_THREADS);
-        return clamp(v);
+        public return clamp(v);
     }
 
-    static void setThreads(Context ctx, int threads) {
+    public static void setThreads(Context ctx, int threads) {
         prefs(ctx).edit().putInt(KEY_THREADS, clamp(threads)).apply();
     }
 
@@ -57,7 +60,7 @@ final class DownloadConfig {
     }
 
     /** 界面上显示成 "4"（预设里有的就直接数字，自定义也显示成数字） */
-    static String label(int threads) {
+    public static String label(int threads) {
         return String.valueOf(clamp(threads));
     }
 }

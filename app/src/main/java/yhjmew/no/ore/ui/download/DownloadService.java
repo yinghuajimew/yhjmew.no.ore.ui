@@ -1,4 +1,7 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.R;
+
 
 import android.app.Notification;
 import android.app.Service;

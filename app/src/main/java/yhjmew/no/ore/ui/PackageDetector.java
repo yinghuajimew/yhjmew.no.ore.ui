@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.utils.Utils;
+
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
@@ -16,7 +18,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import yhjmew.no.ore.ui.utils.Utils;
 
 public class PackageDetector {
 

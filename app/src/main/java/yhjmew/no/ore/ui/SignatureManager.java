@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.utils.Utils;
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -15,7 +17,6 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 
-import yhjmew.no.ore.ui.utils.Utils;
 
 public class SignatureManager {
 

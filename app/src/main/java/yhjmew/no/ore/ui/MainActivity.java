@@ -1,6 +1,16 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.apk.ApkProcessor;
+import yhjmew.no.ore.ui.apk.PackageDetector;
+import yhjmew.no.ore.ui.apk.SignatureManager;
+import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.DownloadManagerDialog;
+import yhjmew.no.ore.ui.download.VersionPickerDialog;
+import yhjmew.no.ore.ui.download.VersionRepo;
 import yhjmew.no.ore.ui.ui.DisclaimerDialog;
+import yhjmew.no.ore.ui.update.UpdateManager;
+import yhjmew.no.ore.ui.utils.LanguageUtils;
+
 
 
 import android.Manifest;
@@ -35,8 +45,6 @@ import java.util.List;
 import java.util.Locale;
 
 import yhjmew.no.ore.ui.databinding.ActivityMainBinding;
-import yhjmew.no.ore.ui.utils.LanguageUtils;
-import yhjmew.no.ore.ui.utils.Utils;
 
 // TODO: 2026/12/13 深色模式支持 
 @SuppressLint("SetTextI18n")

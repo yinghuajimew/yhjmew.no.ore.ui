@@ -1,5 +1,11 @@
 package yhjmew.no.ore.ui;
 
+import yhjmew.no.ore.ui.apk.ManifestPatcher;
+import yhjmew.no.ore.ui.apk.SignatureManager;
+import yhjmew.no.ore.ui.utils.DexUtils;
+import yhjmew.no.ore.ui.utils.FileUtils;
+import yhjmew.no.ore.ui.utils.Utils;
+
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -60,9 +66,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-import yhjmew.no.ore.ui.utils.DexUtils;
-import yhjmew.no.ore.ui.utils.FileUtils;
-import yhjmew.no.ore.ui.utils.Utils;
 
 public class ApkProcessor {
 

@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui.utils;
 
+import yhjmew.no.ore.ui.R;
+
 
 import android.content.Context;
 import android.os.Build;
@@ -11,7 +13,6 @@ import androidx.core.os.LocaleListCompat;
 
 import java.util.Locale;
 
-import yhjmew.no.ore.ui.R;
 
 @SuppressWarnings("CommentedOutCode")
 public class LanguageUtils {

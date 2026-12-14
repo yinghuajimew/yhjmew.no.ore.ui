@@ -1,4 +1,7 @@
-package yhjmew.no.ore.ui;
+package yhjmew.no.ore.ui.download;
+
+import yhjmew.no.ore.ui.R;
+
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -16,7 +19,7 @@ import java.util.concurrent.atomic.AtomicLong;
  * 这几块最容易错（差一个字节就是坏包），却又不碰任何系统 API。
  * 网络那一层只用了 {@link HttpURLConnection}，标准 JDK 就有。
  */
-final class SegmentIo {
+public final class SegmentIo {
 
     private SegmentIo() {
     }
@@ -29,7 +32,7 @@ final class SegmentIo {
      * <p>注意 {@code segs == 1} 时 i=1 要返回 total —— 段长靠这个差值算，
      * 在这里提前 return 0 会让最后一段变成 0 字节。
      */
-    static long spanStart(long total, int segs, int i) {
+    public static long spanStart(long total, int segs, int i) {
         if (total <= 0) {
             return 0;
         }
@@ -40,7 +43,7 @@ final class SegmentIo {
     }
 
     /** 第 i 段该有多少字节；-1 表示未知（读到流结束为止） */
-    static long spanLength(long total, int segs, int i) {
+    public static long spanLength(long total, int segs, int i) {
         if (total <= 0) {
             return -1;
         }
@@ -70,7 +73,7 @@ final class SegmentIo {
      * <p>每轮换一个区间再试：区间不同，命中限流的概率也不同。
      * 总预算 5 秒，超了就认了 —— 交给下载过程中的 {@link SizeDiscovered} 补。
      */
-    static Probe probe(String url, String ua, ConnHook hook, CancelCheck cancel) {
+    public static Probe probe(String url, String ua, ConnHook hook, CancelCheck cancel) {
         Probe p = new Probe();
 
         // 第一个就用 bytes=0-：两件事一次问完，还不额外耗流量
@@ -180,7 +183,7 @@ final class SegmentIo {
     // ---------------- 拉取 ----------------
 
     /** 服务器不认 Range（多段请求拿回整包）时抛这个，交给外层降级成单段 */
-    static final class RangeUnsupported extends Exception {
+    public static final class RangeUnsupported extends Exception {
     }
 
     /**
@@ -190,21 +193,21 @@ final class SegmentIo {
      * <p>抛它而不是就地改参数：分段划分是按总长算的，
      * 知道了总长就得整轮重划，那个决定只能由外层做。
      */
-    static final class SizeDiscovered extends Exception {
+    public static final class SizeDiscovered extends Exception {
         final long total;
 
-        SizeDiscovered(long total) {
-            this.total = total;
+          SizeDiscovered(long total) {
+              this.total = total;
         }
     }
 
-    interface CancelCheck {
+    public interface CancelCheck {
         /** true 表示该收手了（暂停/取消） */
         boolean cancelled();
     }
 
     /** 让调用方登记连接，暂停时才能立刻切断而不是等 30 秒超时 */
-    interface ConnHook {
+    public interface ConnHook {
         void onOpen(HttpURLConnection conn);
         void onClose(HttpURLConnection conn);
     }
@@ -216,7 +219,7 @@ final class SegmentIo {
      * @param multi 是否处于多段模式。多段模式下服务器回 200（不认 Range）就没法并行，
      *              必须抛 {@link RangeUnsupported} 让外层清干净重来
      */
-    static void fetch(String url, String ua, File part, long start, long len,
+    public static void fetch(String url, String ua, File part, long start, long len,
                       AtomicLong counter, boolean multi,
                       CancelCheck cancel, ConnHook hook) throws Exception {
         fetch(url, ua, part, start, len, counter, multi, cancel, hook, true);
@@ -394,7 +397,7 @@ final class SegmentIo {
 
     // ---------------- 拼接 ----------------
 
-    interface Progress {
+    public interface Progress {
         void onMerged(long merged, long total);
     }
 
@@ -406,7 +409,7 @@ final class SegmentIo {
      *
      * @return false 表示拼接中途被取消，目标文件没有生成
      */
-    static boolean merge(File target, File[] parts, long total,
+    public static boolean merge(File target, File[] parts, long total,
                          CancelCheck check, Progress progress) throws Exception {
         File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
         if (tmp.exists() && !tmp.delete()) {
@@ -474,7 +477,7 @@ final class SegmentIo {
         }
         if (!tmp.renameTo(target)) {
             // 少数 ROM 上 rename 会失败，退回复制
-            copy(tmp, target);
+          public   copy(tmp, target);
             tmp.delete();
         }
         if (!target.isFile() || target.length() == 0) {

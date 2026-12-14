@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui.utils;
 
+import yhjmew.no.ore.ui.R;
+
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -8,7 +10,6 @@ import android.os.Build;
 
 import java.util.Locale;
 
-import yhjmew.no.ore.ui.R;
 
 /**
  * 应用语言选择。
