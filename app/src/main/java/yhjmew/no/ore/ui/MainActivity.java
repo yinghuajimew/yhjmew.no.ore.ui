@@ -1190,7 +1190,7 @@ public class MainActivity extends AppCompatActivity {
         final android.app.AlertDialog settingsDialog = new android.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.btn_settings))
                 .setView(scroll)
-                .setPositiveButton(getString(R.string.btn_ok), (dialog, which) -> {
+                .setPositiveButton(getString(R.string.btn_done), (dialog, which) -> {
                     // ---- 签名 ----
                     // 自定义那一项已经是按钮了，点它就即时生效；
                     // 这里只处理两个内置签名。选中「自定义」时 signGroup 是空的，
@@ -1214,7 +1214,6 @@ public class MainActivity extends AppCompatActivity {
                     // 下载并发三项已经在设置界面里即时生效（ThreadPicker 的
                     // 回调里直接写进 DownloadConfig），确定按钮这里不用再读一遍。
                 })
-                .setNegativeButton(getString(R.string.btn_cancel), null)
                 .create();
 
         // 选完签名文件回到 onActivityResult 时，弹窗已经关了，

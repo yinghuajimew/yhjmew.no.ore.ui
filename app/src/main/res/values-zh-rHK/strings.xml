@@ -54,7 +54,7 @@
     <string name="msg_dl_notif_done">下載完成</string>
     <string name="msg_dl_notif_failed">下載失敗</string>
     <string name="title_download_threads">下載執行緒數</string>
-    <string name="msg_download_threads_hint">連線數不是越多越快，網路硬碟會限流。預設 4 條；填 1 表示不分段。</string>
+    <string name="msg_download_threads_hint">用於中轉和直連這類不按連線限速的鏈路。預設 8 條；填 1 表示不分段。</string>
     <string name="hint_download_threads_custom">%1$d-%2$d</string>
     <string name="btn_threads_custom">自訂</string>
     <string name="log_download_threads">下載執行緒數:</string>
@@ -505,9 +505,9 @@
     <string name="fmt_min_version_short">最低版本</string>
     <string name="fmt_file">📦 檔案:</string>
     <string name="title_cloud_threads">網盤下載分片數</string>
-    <string name="msg_cloud_threads_hint">單一檔案，用於夸克 / UC / 光鴨 / 123 等網盤。這些 CDN 對單一連線限速很兇，段數越多越快。預設 32；填 1 等於不分片。</string>
+    <string name="msg_cloud_threads_hint">單一檔案，用於夸克 / UC / 光鴨 / 123 等網盤。這些 CDN 對單一連線限速很兇，段數越多越快。預設 128，不設上限；填 1 等於不分片。</string>
     <string name="title_max_tasks">同時下載數量</string>
-    <string name="msg_max_tasks_hint">同時下幾個檔案。受記憶體和磁碟限制，跟網速無關。預設 3。</string>
+    <string name="msg_max_tasks_hint">同時下幾個檔案。受記憶體和磁碟限制，跟網速無關。預設 4。</string>
     <string name="title_cloud_accounts">網盤帳號</string>
     <string name="msg_cloud_accounts_hint">這四家的下載位址都要求登入。登入資訊只存在本機加密儲存裡，不會上傳。點一下開始登入，已登入的點一下是登出。</string>
     <string name="msg_cloud_logged_in">已登入</string>
@@ -538,4 +538,5 @@
     <string name="msg_download_cancelled">已取消 %1$s</string>
     <string name="msg_download_cancelling">正在取消…</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
+    <string name="btn_done">完成</string>
 </resources>
