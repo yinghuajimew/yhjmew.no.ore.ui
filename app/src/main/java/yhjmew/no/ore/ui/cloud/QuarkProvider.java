@@ -350,9 +350,20 @@ public class QuarkProvider implements CloudProvider {
             direct = item.optString("url", "");
         }
         if (direct.isEmpty()) {
+            // 字段名可能又变了。列出实际拿到的字段名，别只给一句
+            // 「没有返回可用下载链接」—— 那对排查毫无帮助。
+            StringBuilder keys = new StringBuilder();
+            java.util.Iterator<String> it = item.keys();
+            while (it.hasNext()) {
+                if (keys.length() > 0) {
+                    keys.append(", ");
+                }
+                keys.append(it.next());
+            }
             throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
                     session.platform.label + " 没有返回可用下载链接",
-                    CloudHttp.snippet(item.toString()));
+                    "返回字段：" + keys + "\n原始响应："
+                            + CloudHttp.snippet(item.toString()));
         }
 
         // 直链必须落在网盘自己的域下，防止被转到别处
@@ -493,7 +504,25 @@ public class QuarkProvider implements CloudProvider {
                     msg.isEmpty() ? platform.label + " 请求失败" : msg,
                     "status=" + status + " code=" + code);
         }
-        JSONObject data = root.optJSONObject("data");
-        return data == null ? new JSONObject() : data;
-    }
+            // data 有两种形态：对象（列目录等）和数组（取直链）。
+            // 之前只取 optJSONObject，遇到数组就返回空对象，
+            // 于是明明 status=200 且带着 download_url，却被判成
+            // 「没有返回有效的直链」。
+            JSONObject data = root.optJSONObject("data");
+            if (data != null) {
+                return data;
+            }
+            JSONArray arr = root.optJSONArray("data");
+            if (arr != null) {
+                // 包一层保持返回类型一致，调用方再用 optJSONArray("data") 取
+                JSONObject wrapped = new JSONObject();
+                try {
+                    wrapped.put("data", arr);
+                } catch (Exception e) {
+                    throw new CloudException(CloudException.Reason.UNKNOWN, "解析响应失败");
+                }
+                return wrapped;
+            }
+            return new JSONObject();
+        }
 }
