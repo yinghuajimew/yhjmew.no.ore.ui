@@ -156,7 +156,10 @@ public class QuarkProvider implements CloudProvider {
                         o.optString("file_name", o.optString("name", "")),
                         dir,
                         o.optLong("size", -1),
-                        o.optString("updated_at", "")));
+                        o.optString("updated_at", ""),
+                        // 转存时必须带；实测这个字段就在 detail 的返回里
+                        o.optString("share_fid_token", ""),
+                        o.optString("pdir_fid", "")));
             }
 
             // total 实测是 null（不是数字），optInt 会返回 0。
@@ -172,15 +175,164 @@ public class QuarkProvider implements CloudProvider {
     // ------------------------------------------------------------- resolve
 
     @Override
+    /**
+     * 取下载直链。
+     *
+     * <p><b>分享里的文件不能直接下。</b> 实测把 sharepage/detail 拿到的 fid
+     * 直接丢给 file/download，返回：
+     * <pre>
+     *   {"status":404,"code":21001,"message":"file not found [xxx]"}
+     * </pre>
+     *
+     * <p>正确流程是<b>先转存</b>——把分享里的文件复制到「我的网盘」，再对
+     * 转存后的新 fid 调 file/download：
+     * <pre>
+     *   1. sharepage/save  {pwd_id, stoken, pdir_fid, to_pdir_fid,
+     *                       fid_list, fid_token_list, scene:"link"}
+     *      → task_id
+     *   2. GET task?task_id=xxx  轮询直到 status==2
+     *      → save_as.save_as_top_fids（转存后的新 fid）
+     *   3. file/download  {fids:[新fid]}
+     * </pre>
+     *
+     * <p>几个容易踩的点：
+     * <ul>
+     *   <li>{@code fid_token_list} 必须是目录接口给的 {@code share_fid_token}，
+     *       和 fid 一一对应，漏了或错位都会被拒。</li>
+     *   <li>{@code pdir_fid} 是分享里的源目录，{@code to_pdir_fid} 是目标目录
+     *       （空串表示我的网盘根目录）。两个别搞混。</li>
+     *   <li>转存是异步的，必须轮询任务状态，不能立刻拿新 fid 去下载。</li>
+     * </ul>
+     *
+     * <p>副作用：每下载一次都会在用户网盘里留一份副本，空间会涨。
+     * 这是夸克的设计，绕不过去 —— 除非用户自己定期清理。
+     */
+    @Override
     public DownloadTarget resolve(ShareSession session, CloudEntry entry) throws CloudException {
         if (entry.directory) {
             throw new CloudException(CloudException.Reason.UNKNOWN, "文件夹不能直接下载");
         }
         String cookie = cookieFor(session.platform);
+        if (cookie == null || cookie.isEmpty()) {
+            throw new CloudException(CloudException.Reason.LOGIN_REQUIRED,
+                    "取下载地址需要登录" + session.platform.label);
+        }
+
+        String fid = entry.id;
+
+        // ---- 1) 分享文件先转存 ----
+        if (entry.token != null && !entry.token.isEmpty()) {
+            String savedFid = saveShare(session, entry, cookie);
+            if (savedFid != null && !savedFid.isEmpty()) {
+                fid = savedFid;
+            }
+        }
+
+        // ---- 2) 对（可能的）新 fid 取直链 ----
+        return requestDownload(session, fid, cookie);
+    }
+
+    /**
+     * 把分享里的一个文件转存到我的网盘，返回转存后的新 fid。
+     *
+     * @return 新 fid；服务端没返回时返回 null（调用方回退用原 fid）
+     */
+    private String saveShare(ShareSession session, CloudEntry entry, String cookie)
+            throws CloudException {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("pwd_id", session.shareId);
+            body.put("stoken", session.get("stoken"));
+            // 源目录：分享里的那个位置
+            body.put("pdir_fid", entry.parentId == null ? "" : entry.parentId);
+            // 目标目录：空串 = 我的网盘根目录
+            body.put("to_pdir_fid", "");
+            JSONArray fids = new JSONArray();
+            fids.put(entry.id);
+            body.put("fid_list", fids);
+            JSONArray tokens = new JSONArray();
+            tokens.put(entry.token);
+            body.put("fid_token_list", tokens);
+            body.put("scene", "link");
+        } catch (Exception e) {
+            throw new CloudException(CloudException.Reason.UNKNOWN, "构造转存请求失败");
+        }
+
+        JSONObject data = postForData("share/sharepage/save", body, cookie, session.platform);
+        String taskId = data.optString("task_id", "");
+        if (taskId.isEmpty()) {
+            // 有些账号/场景会直接返回 save_as，不走异步
+            JSONObject saveAs = data.optJSONObject("save_as");
+            String direct = firstSavedFid(saveAs);
+            if (direct != null) {
+                return direct;
+            }
+            throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
+                    "转存没有返回任务 ID", CloudHttp.snippet(data.toString()));
+        }
+
+        JSONObject task = pollTask(taskId, cookie, session.platform);
+        return firstSavedFid(task.optJSONObject("save_as"));
+    }
+
+    private static String firstSavedFid(JSONObject saveAs) {
+        if (saveAs == null) {
+            return null;
+        }
+        JSONArray arr = saveAs.optJSONArray("save_as_top_fids");
+        if (arr == null || arr.length() == 0) {
+            return null;
+        }
+        String v = arr.optString(0, "");
+        return v.isEmpty() ? null : v;
+    }
+
+    /**
+     * 轮询异步任务直到完成。
+     *
+     * <p>夸克的转存是异步的：save 只返回 task_id，真正的结果要再查一次。
+     * status=2 表示完成，3/4 表示失败。最多等 20 次 × 500ms = 10 秒 ——
+     * 实测小文件通常 1-2 秒就好，超过 10 秒基本是服务端卡住了。
+     */
+    private JSONObject pollTask(String taskId, String cookie, CloudLink.Platform platform)
+            throws CloudException {
+        for (int attempt = 0; attempt < 20; attempt++) {
+            Map<String, String> q = new HashMap<String, String>();
+            q.put("pr", product());
+            q.put("fr", "pc");
+            q.put("task_id", taskId);
+            q.put("retry_index", String.valueOf(attempt));
+            String url = CloudHttp.query(base() + "/1/clouddrive/task", q);
+
+            JSONObject root = CloudHttp.json(CloudHttp.get(url, headers(cookie)));
+            JSONObject data = unwrap(root, platform);
+
+            int status = data.optInt("status", data.optInt("task_status", 0));
+            if (status == 3 || status == 4) {
+                throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
+                        "转存任务失败", data.optString("message", "status=" + status));
+            }
+            if (data.optLong("finished_at", 0) > 0 || status == 2) {
+                return data;
+            }
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new CloudException(CloudException.Reason.UNKNOWN, "转存被中断");
+            }
+        }
+        throw new CloudException(CloudException.Reason.NETWORK,
+                "转存超时（10 秒内没完成）。网盘繁忙时可能发生，稍后重试。");
+    }
+
+    /** 拿直链 */
+    private DownloadTarget requestDownload(ShareSession session, String fid, String cookie)
+            throws CloudException {
         JSONObject body = new JSONObject();
         try {
             JSONArray fids = new JSONArray();
-            fids.put(entry.id);
+            fids.put(fid);
             body.put("fids", fids);
         } catch (Exception e) {
             throw new CloudException(CloudException.Reason.UNKNOWN, "构造请求失败");
@@ -195,15 +347,15 @@ public class QuarkProvider implements CloudProvider {
         // data 可能是单个对象，也可能是数组
         JSONObject item = data;
         JSONArray arr = data.optJSONArray("data");
-        if (arr != null) {
+        if (arr != null && arr.length() > 0) {
             for (int i = 0; i < arr.length(); i++) {
                 JSONObject o = arr.optJSONObject(i);
-                if (o != null && entry.id.equals(o.optString("fid", ""))) {
+                if (o != null && fid.equals(o.optString("fid", ""))) {
                     item = o;
                     break;
                 }
             }
-            if (item == data && arr.length() > 0) {
+            if (item == data) {
                 JSONObject first = arr.optJSONObject(0);
                 if (first != null) {
                     item = first;
@@ -217,7 +369,8 @@ public class QuarkProvider implements CloudProvider {
         }
         if (direct.isEmpty()) {
             throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
-                    session.platform.label + " 没有返回可用下载链接");
+                    session.platform.label + " 没有返回可用下载链接",
+                    CloudHttp.snippet(data.toString()));
         }
 
         Map<String, String> dlHeaders = new HashMap<String, String>();
