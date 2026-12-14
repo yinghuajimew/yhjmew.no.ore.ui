@@ -41,7 +41,14 @@ public final class DownloadConfig {
      */
     public static final int DEFAULT_CLOUD_THREADS = 32;
     public static final int MIN_CLOUD_THREADS = 1;
-    public static final int MAX_CLOUD_THREADS = 128;
+    /**
+     * 网盘分片数没有上限。
+     *
+     * <p>之前写死 128，但用户点「自定义」输入 256 却被悄悄改成 128，
+     * 那就是「自定义」了个寂寞。上限该由设备自己决定 —— 线程开太多
+     * 会 OOM、会耗尽文件句柄，用户自然会把数字调回来。
+     */
+    public static final int NO_CLOUD_THREADS_LIMIT = 0;
 
     /** 通用链路的预设档位（设置界面用） */
     public static final int[] PRESETS = {1, 2, 4, 8, 16};
@@ -87,11 +94,14 @@ public final class DownloadConfig {
         prefs(ctx).edit().putInt(KEY_CLOUD_THREADS, clampCloudThreads(threads)).apply();
     }
 
+    /**
+     * 只保留下限。
+     *
+     * <p>下限 1 是必须的：0 或负数会让分段逻辑算出 0 段，直接卡死。
+     * 上限不设 —— 用户输多少就是多少。
+     */
     public static int clampCloudThreads(int v) {
-        if (v < MIN_CLOUD_THREADS) {
-            return MIN_CLOUD_THREADS;
-        }
-        return v > MAX_CLOUD_THREADS ? MAX_CLOUD_THREADS : v;
+        return v < MIN_CLOUD_THREADS ? MIN_CLOUD_THREADS : v;
     }
 
     // ---------------------------------------------------------------- 并发任务数

@@ -1075,7 +1075,8 @@ public class MainActivity extends AppCompatActivity {
                 getString(R.string.title_cloud_threads),
                 getString(R.string.msg_cloud_threads_hint),
                 DownloadConfig.CLOUD_PRESETS,
-                DownloadConfig.MIN_CLOUD_THREADS, DownloadConfig.MAX_CLOUD_THREADS,
+                DownloadConfig.MIN_CLOUD_THREADS,
+                yhjmew.no.ore.ui.download.ThreadPicker.UNLIMITED,
                 DownloadConfig.getCloudThreads(this),
                 value -> DownloadConfig.setCloudThreads(MainActivity.this, value));
 

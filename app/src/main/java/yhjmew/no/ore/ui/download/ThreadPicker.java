@@ -37,6 +37,9 @@ public final class ThreadPicker {
     private final int[] presets;
     private final int min;
     private final int max;
+
+    /** 没有上限时用这个值传给 max */
+    public static final int UNLIMITED = -1;
     private final OnPick onPick;
     private int current;
 
@@ -79,7 +82,9 @@ public final class ThreadPicker {
         etCustom.setTextSize(13f);
         etCustom.setSingleLine(true);
         etCustom.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        etCustom.setHint(ctx.getString(R.string.hint_download_threads_custom, min, max));
+        etCustom.setHint(max == UNLIMITED
+                ? ctx.getString(R.string.hint_threads_custom_no_max, min)
+                : ctx.getString(R.string.hint_download_threads_custom, min, max));
         etCustom.setVisibility(View.GONE);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -147,6 +152,11 @@ public final class ThreadPicker {
     private int clamp(int v) {
         if (v < min) {
             return min;
+        }
+        // max 为 UNLIMITED 时不设上限 —— 用户点「自定义」输多少就是多少，
+        // 悄悄改成别的数字会让人以为设置没生效
+        if (max == UNLIMITED) {
+            return v;
         }
         return v > max ? max : v;
     }
