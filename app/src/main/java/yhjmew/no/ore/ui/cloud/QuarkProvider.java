@@ -174,7 +174,6 @@ public class QuarkProvider implements CloudProvider {
 
     // ------------------------------------------------------------- resolve
 
-    @Override
     /**
      * 取下载直链。
      *
