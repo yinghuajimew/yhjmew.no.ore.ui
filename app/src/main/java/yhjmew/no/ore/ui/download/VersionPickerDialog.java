@@ -344,35 +344,64 @@ public final class VersionPickerDialog {
         });
     }
 
+    /**
+     * 一行一个版本，两行布局：
+     * <pre>
+     *   1.26.70.3                              734.63 MB
+     *   夸克网盘 / UC网盘 · 64 位 (arm64-v8a)        未下载
+     * </pre>
+     *
+     * <p>第一行是「我要哪个」——版本号和体积；第二行是「怎么下」——
+     * 有哪些网盘镜像、什么架构、下没下过。两行分开是为了让同一页面里
+     * 二十多个版本能快速纵向扫。
+     */
     private View buildRow(final VersionRepo.Entry e, float dp) {
         LinearLayout row = new LinearLayout(activity);
         row.setOrientation(LinearLayout.VERTICAL);
         int vp = (int) (10 * dp);
         row.setPadding(0, vp, 0, vp);
 
-        LinearLayout top = new LinearLayout(activity);
-        top.setOrientation(LinearLayout.HORIZONTAL);
-        top.setGravity(Gravity.CENTER_VERTICAL);
+        // ---- 第一行：版本号 + 体积 ----
+        LinearLayout line1 = new LinearLayout(activity);
+        line1.setOrientation(LinearLayout.HORIZONTAL);
+        line1.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView tvVer = new TextView(activity);
         tvVer.setText(e.versionAll);
         tvVer.setTextSize(15f);
         tvVer.setTextColor(Color.BLACK);
         tvVer.setTypeface(null, Typeface.BOLD);
-        top.addView(tvVer);
+        LinearLayout.LayoutParams vlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tvVer.setLayoutParams(vlp);
+        line1.addView(tvVer);
 
         TextView tvSize = new TextView(activity);
-        String size = e.fileSize == null ? "" : e.fileSize;
-        // 标出会下哪个架构：有 ARMv8 就用 64 位，没有才退回 32 位
-        String arch = archLabel(e);
-        tvSize.setText("  " + size + (arch.isEmpty() ? "" : "  " + arch));
+        tvSize.setText(e.fileSize == null ? "" : e.fileSize);
         tvSize.setTextSize(11f);
         tvSize.setTextColor(Color.parseColor("#888888"));
-        top.addView(tvSize);
+        tvSize.setGravity(Gravity.END);
+        line1.addView(tvSize);
+        row.addView(line1);
 
-        row.addView(top);
+        // ---- 第二行：网盘名 + 架构 / 下载状态 ----
+        LinearLayout line2 = new LinearLayout(activity);
+        line2.setOrientation(LinearLayout.HORIZONTAL);
+        line2.setPadding(0, (int) (3 * dp), 0, 0);
 
-        // 已下载标记
+        TextView tvMirror = new TextView(activity);
+        String mirrors = mirrorNames(e);
+        String arch = archLabel(e);
+        String left = mirrors.isEmpty() ? arch
+                : (arch.isEmpty() ? mirrors : mirrors + " · " + arch);
+        tvMirror.setText(left);
+        tvMirror.setTextSize(11f);
+        tvMirror.setTextColor(Color.parseColor("#666666"));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tvMirror.setLayoutParams(mlp);
+        line2.addView(tvMirror);
+
         boolean running = GameDownloader.isRunning(e.versionAll);
         GameDownloader.Task task = GameDownloader.taskOf(e.versionAll);
         boolean downloaded = GameDownloader.isDownloaded(activity, e.versionAll);
@@ -380,8 +409,8 @@ public final class VersionPickerDialog {
 
         TextView tvState = new TextView(activity);
         tvState.setTextSize(11f);
+        tvState.setGravity(Gravity.END);
         if (running && task != null) {
-            // 正在下：显示百分比，用户不用点进去也能看到进度
             String pct = task.lastTotal > 0 ? task.percent() + "%  " : "";
             tvState.setText(activity.getString(R.string.log_downloading) + "  "
                     + pct + GameDownloader.fmt(task.lastDownloaded));
@@ -397,7 +426,8 @@ public final class VersionPickerDialog {
             tvState.setText(activity.getString(R.string.msg_not_downloaded));
             tvState.setTextColor(Color.parseColor("#999999"));
         }
-        row.addView(tvState);
+        line2.addView(tvState);
+        row.addView(line2);
 
         // 分隔线
         View line = new View(activity);
@@ -411,11 +441,74 @@ public final class VersionPickerDialog {
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                confirmDownload(e);
+                // 不再弹「确认下载」。用户已经明确点了这个版本，
+                // 再问一遍纯属多一步；真正需要选的是「用哪个网盘」，
+                // 那一步由上层弹出。
+                if (listener != null) {
+                    listener.onDownloadRequested(e);
+                }
+                if (dialogRef != null && dialogRef.isShowing()) {
+                    dialogRef.dismiss();
+                }
             }
         });
 
         return row;
+    }
+
+    /**
+     * 这个版本有哪些网盘镜像，用短标签拼起来。
+     *
+     * <p>用短名（夸克 / UC / 光鸭 / 123），不用「夸克网盘」这种全称 ——
+     * 第二行本来就不宽，四个镜像全称会挤到换行。
+     */
+    private String mirrorNames(VersionRepo.Entry e) {
+        java.util.List<MirrorLink> mirrors = MirrorLink.of(e);
+        if (mirrors.isEmpty()) {
+            return "";
+        }
+        java.util.LinkedHashSet<String> names = new java.util.LinkedHashSet<String>();
+        for (MirrorLink m : mirrors) {
+            switch (m.kind) {
+                case CLOUD:
+                    if (m.cloudLink != null) {
+                        switch (m.cloudLink.platform) {
+                            case QUARK:
+                                names.add("夸克");
+                                break;
+                            case UC:
+                                names.add("UC");
+                                break;
+                            case PAN123:
+                                names.add("123");
+                                break;
+                            case GUANGYA:
+                                names.add("光鸭");
+                                break;
+                            default:
+                                names.add(m.displayName());
+                                break;
+                        }
+                    }
+                    break;
+                case OPENLIST:
+                    names.add("中转");
+                    break;
+                case DIRECT:
+                    names.add("直链");
+                    break;
+                default:
+                    break;
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String n : names) {
+            if (sb.length() > 0) {
+                sb.append(" / ");
+            }
+            sb.append(n);
+        }
+        return sb.toString();
     }
 
     /**

@@ -523,4 +523,11 @@
     <string name="title_pick_mirror">選擇下載來源 · %1$s</string>
     <string name="err_cloud_need_login">需要登入</string>
     <string name="msg_downloading">正在下載…</string>
+    <string name="err_cannot_download">無法下載</string>
+    <string name="btn_error_details">技術細節</string>
+    <string name="title_error_details">錯誤詳情</string>
+    <string name="msg_error_technical">技術資訊：</string>
+    <string name="msg_error_no_detail">（沒有更多資訊）</string>
+    <string name="btn_copy">複製</string>
+    <string name="log_error_copied">錯誤資訊已複製</string>
 </resources>

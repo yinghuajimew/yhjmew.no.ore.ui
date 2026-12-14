@@ -60,14 +60,17 @@ public final class CloudMirrorResolver {
         public final String error;
         /** 失败原因归类，调用方可据此引导登录 */
         public final CloudException.Reason reason;
+        /** 技术细节 */
+        public final String detail;
 
         private Listing(CloudLink link, ShareSession session, List<CloudEntry> files,
-                        String error, CloudException.Reason reason) {
+                        String error, CloudException.Reason reason, String detail) {
             this.link = link;
             this.session = session;
             this.files = files;
             this.error = error;
             this.reason = reason;
+            this.detail = detail;
         }
 
         public boolean ok() {
@@ -88,11 +91,11 @@ public final class CloudMirrorResolver {
      */
     public static Listing open(CloudLink link) {
         if (link == null) {
-            return new Listing(null, null, null, "链接为空", CloudException.Reason.UNKNOWN);
+            return new Listing(null, null, null, "链接为空", CloudException.Reason.UNKNOWN, null);
         }
         final CloudProvider provider = providerFor(link.platform);
         if (provider == null) {
-            return new Listing(link, null, null, "不支持的网盘", CloudException.Reason.UNKNOWN);
+            return new Listing(link, null, null, "不支持的网盘", CloudException.Reason.UNKNOWN, null);
         }
         try {
             final ShareSession session = provider.openShare(link);
@@ -107,15 +110,16 @@ public final class CloudMirrorResolver {
             if (files.isEmpty()) {
                 return new Listing(link, session, files,
                         "分享里没有可处理的 APK（.apks 官方分包不支持）",
-                        CloudException.Reason.UNKNOWN);
+                        CloudException.Reason.UNKNOWN, null);
             }
-            return new Listing(link, session, files, null, null);
+            return new Listing(link, session, files, null, null, null);
         } catch (CloudException e) {
-            return new Listing(link, null, null, e.message, e.reason);
+            return new Listing(link, null, null, e.message, e.reason, e.detail());
         } catch (Exception e) {
             return new Listing(link, null, null,
-                    e.getClass().getSimpleName() + ": " + e.getMessage(),
-                    CloudException.Reason.UNKNOWN);
+                    "内部错误：" + e.getClass().getSimpleName(),
+                    CloudException.Reason.UNKNOWN,
+                    e.getClass().getName() + " · " + e.getMessage());
         }
     }
 
@@ -124,11 +128,15 @@ public final class CloudMirrorResolver {
         public final DownloadTarget target;
         public final String error;
         public final CloudException.Reason reason;
+        /** 技术细节：HTTP 状态码、失败的那一步、服务端原始回复 */
+        public final String detail;
 
-        private Target(DownloadTarget t, String error, CloudException.Reason reason) {
+        private Target(DownloadTarget t, String error, CloudException.Reason reason,
+                       String detail) {
             this.target = t;
             this.error = error;
             this.reason = reason;
+            this.detail = detail;
         }
 
         public boolean ok() {
@@ -143,20 +151,29 @@ public final class CloudMirrorResolver {
 
     public static Target resolveTarget(ShareSession session, CloudEntry entry) {
         if (session == null || entry == null) {
-            return new Target(null, "参数为空", CloudException.Reason.UNKNOWN);
+            return new Target(null, "参数为空", CloudException.Reason.UNKNOWN, null);
         }
         CloudProvider provider = providerFor(session.platform);
         if (provider == null) {
-            return new Target(null, "不支持的网盘", CloudException.Reason.UNKNOWN);
+            return new Target(null, "不支持的网盘", CloudException.Reason.UNKNOWN, null);
         }
         try {
             DownloadTarget t = provider.resolve(session, entry);
-            return new Target(t, null, null);
+            return new Target(t, null, null, null);
         } catch (CloudException e) {
-            return new Target(null, e.message, e.reason);
+            return new Target(null, e.message, e.reason, e.detail());
         } catch (Exception e) {
-            return new Target(null, e.getClass().getSimpleName() + ": " + e.getMessage(),
-                    CloudException.Reason.UNKNOWN);
+            // 非 CloudException 的意外错误：把异常类型和栈顶带出去
+            StringBuilder d = new StringBuilder(e.getClass().getName());
+            StackTraceElement[] st = e.getStackTrace();
+            if (st != null && st.length > 0) {
+                d.append(" @ ").append(st[0]);
+            }
+            if (e.getMessage() != null) {
+                d.append(" · ").append(e.getMessage());
+            }
+            return new Target(null, "内部错误：" + e.getClass().getSimpleName(),
+                    CloudException.Reason.UNKNOWN, d.toString());
         }
     }
 

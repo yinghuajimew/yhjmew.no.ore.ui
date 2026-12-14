@@ -660,11 +660,12 @@ public class MainActivity extends AppCompatActivity {
                             item.session, item.entry);
             runOnUiThread(() -> {
                 if (!t.ok()) {
-                    if (t.needsLogin()) {
-                        showErrorDialog(getString(R.string.err_cloud_need_login), t.error);
-                    } else {
-                        showErrorDialog(getString(R.string.err_no_download_link), t.error);
-                    }
+                    // 带细节：只显示「服务器返回错误」的话用户没法排查，
+                    // 也看不出是哪一步（打开分享 / 列目录 / 取直链）失败的
+                    String summary = t.needsLogin()
+                            ? getString(R.string.err_cloud_need_login)
+                            : getString(R.string.err_cannot_download);
+                    showCloudError(summary + "：" + t.error, t.detail);
                     return;
                 }
                 startCloudDownload(item, t.target);
@@ -2000,6 +2001,50 @@ public class MainActivity extends AppCompatActivity {
                 .setTitle(title)
                 .setMessage(message)
                 .setPositiveButton(getString(R.string.btn_ok), null)
+                .show();
+    }
+
+    /**
+     * 带技术细节的错误对话框。
+     *
+     * <p>网盘接入的失败原因分很多层（HTTP 状态码、服务端 message、哪一步
+     * 失败的），只给一句「服务器返回错误」用户无从下手，也没法反馈给我们。
+     * 这里把细节放在第二个对话框里，并提供「复制」按钮 —— 用户能直接
+     * 粘给我们看。
+     */
+    private void showCloudError(String summary, final String detail) {
+        String msg = (detail == null || detail.isEmpty()) ? summary : summary;
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.err_cannot_download))
+                .setMessage(msg)
+                .setPositiveButton(getString(R.string.btn_ok), null)
+                .setNeutralButton(getString(R.string.btn_error_details),
+                        (d, w) -> showCloudErrorDetail(summary, detail))
+                .show();
+    }
+
+    private void showCloudErrorDetail(String summary, final String detail) {
+        String text = summary + "
+
+" + getString(R.string.msg_error_technical) + "
+"
+                + (detail == null || detail.isEmpty()
+                ? getString(R.string.msg_error_no_detail) : detail);
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(getString(R.string.title_error_details))
+                .setMessage(text)
+                .setPositiveButton(getString(R.string.btn_ok), null)
+                .setNeutralButton(getString(R.string.btn_copy),
+                        (d, w) -> {
+                            android.content.ClipboardManager cm =
+                                    (android.content.ClipboardManager)
+                                            getSystemService(CLIPBOARD_SERVICE);
+                            if (cm != null) {
+                                cm.setPrimaryClip(android.content.ClipData
+                                        .newPlainText("error", text));
+                                printLog(getString(R.string.log_error_copied));
+                            }
+                        })
                 .show();
     }
 

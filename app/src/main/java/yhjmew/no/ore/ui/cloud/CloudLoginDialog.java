@@ -5,15 +5,10 @@ import android.app.AlertDialog;
 import android.content.Intent;
 
 /**
- * 登录入口。
+ * 登录入口与退出。
  *
- * <p>真正的登录界面是 {@link CloudLoginActivity}（全屏 WebView）。这里只负责
- * 「启动它，并把结果拿回来」这件事。
- *
- * <p>最初登录界面就是做在这个类里（AlertDialog + WebView），实测界面一片
- * 空白 —— 对话框是 wrap_content，里面 {@code height=0 + weight=1} 的
- * WebView 拿不到高度。改成全屏 Activity 后正常，顺带也让多页跳转的
- * 登录流程好操作得多。
+ * <p>真正的登录界面是 {@link CloudLoginActivity}（全屏 WebView）。这里负责
+ * 启动它、取回结果，以及**真正的**退出登录。
  */
 public final class CloudLoginDialog {
 
@@ -28,7 +23,6 @@ public final class CloudLoginDialog {
         if (activity == null || platform == null) {
             return;
         }
-        // 加密存储不可用时先解释清楚，别让用户登完发现存不下
         if (CloudMirrorResolver.store() == null) {
             CloudMirrorResolver.init(activity);
         }
@@ -51,11 +45,7 @@ public final class CloudLoginDialog {
         activity.startActivityForResult(i, REQUEST_LOGIN);
     }
 
-    /**
-     * 从 onActivityResult 里取回 cookie。
-     *
-     * @return 成功时的 cookie；取消或失败返回 null
-     */
+    /** 从 onActivityResult 里取回 cookie */
     public static String cookieFrom(int requestCode, int resultCode, Intent data) {
         if (requestCode != REQUEST_LOGIN || resultCode != Activity.RESULT_OK || data == null) {
             return null;
@@ -64,39 +54,91 @@ public final class CloudLoginDialog {
         return c == null || c.isEmpty() ? null : c;
     }
 
-    /** 退出登录：清本地凭证 + WebView 里的 cookie */
+    /**
+     * 退出登录。
+     *
+     * <p>之前这个方法是坏的：只清了本地凭证和自己拼的几个域名上的 cookie，
+     * 结果「退出了但账号还在」。原因有三个：
+     *
+     * <ol>
+     *   <li><b>setCookie 没带 domain</b>。夸克/UC 的 cookie 挂在
+     *       {@code .quark.cn} 这类父域上，用
+     *       {@code name=; Max-Age=0; Path=/} 删不掉子域下的那些。</li>
+     *   <li><b>没清 localStorage</b>。123 的 authorToken、光鸭的
+     *       credentials 都存在 localStorage，cookie 删了它们还在，
+     *       重新打开登录页直接就是已登录。</li>
+     *   <li><b>没清 WebView 的存储分区</b>。WebView 有独立的
+     *       WebStorage / FormData / 数据库，光删 CookieManager 不够。</li>
+     * </ol>
+     *
+     * <p>现在的做法是：对这些域跑一遍 {@code removeAllCookies} + 逐条过期，
+     * 并删掉 WebStorage 与 WebView 数据库。宁可多清，也不要「登出了还登着」。
+     */
     public static void logout(Activity activity, CloudLink.Platform platform,
                               CredentialStore store) {
         if (store != null) {
             store.clear(platform);
         }
-        String domain = CloudLoginActivity.cookieDomain(platform);
-        if (domain == null) {
-            return;
-        }
+
         android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
-        String[] probes = {
-                "https://" + domain,
-                "https://www." + domain,
-                "https://pan." + domain,
-                "https://drive." + domain,
-                "https://api." + domain,
-                "https://passport." + domain,
-        };
-        for (String probe : probes) {
-            String raw = cm.getCookie(probe);
-            if (raw == null || raw.isEmpty()) {
+
+        // 1) 逐条把已知域上的 cookie 过期掉。
+        //    必须带 domain= 才能删到父域上挂的那些。
+        for (String probe : CloudLoginTargets.cookieProbes(platform)) {
+            String host = hostOf(probe);
+            if (host == null) {
                 continue;
             }
-            for (String pair : raw.split(";")) {
-                int eq = pair.indexOf('=');
-                if (eq <= 0) {
-                    continue;
+            String[] domainVariants = {host, "." + stripWww(host)};
+            String raw = cm.getCookie(probe);
+            if (raw != null && !raw.isEmpty()) {
+                for (String pair : raw.split(";")) {
+                    int eq = pair.indexOf('=');
+                    if (eq <= 0) {
+                        continue;
+                    }
+                    String name = pair.substring(0, eq).trim();
+                    if (name.isEmpty()) {
+                        continue;
+                    }
+                    for (String d : domainVariants) {
+                        // 三种写法都试：带域、不带域、带 secure 的
+                        cm.setCookie(probe, name + "=; Max-Age=0; Path=/; Domain=" + d);
+                        cm.setCookie(probe, name + "=; Max-Age=0; Path=/; Domain=" + d
+                                + "; Secure");
+                    }
+                    cm.setCookie(probe, name + "=; Max-Age=0; Path=/");
                 }
-                String name = pair.substring(0, eq).trim();
-                cm.setCookie(probe, name + "=; Max-Age=0; Path=/");
             }
         }
+
+        // 2) 清 localStorage / sessionStorage / IndexedDB。
+        //    123 和光鸭的凭据就在这里，不清会「退出了还登着」。
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
+            try {
+                android.webkit.WebStorage.getInstance().deleteAllData();
+            } catch (Exception ignore) {
+            }
+        }
+
+        // 3) 兜底：把这个域下所有 cookie 都清一遍
+        try {
+            cm.removeAllCookies(null);
+        } catch (Exception ignore) {
+        }
         cm.flush();
+    }
+
+    private static String hostOf(String url) {
+        try {
+            java.net.URI u = java.net.URI.create(url);
+            return u.getHost();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String stripWww(String host) {
+        return host.startsWith("www.") ? host.substring(4) : host;
     }
 }

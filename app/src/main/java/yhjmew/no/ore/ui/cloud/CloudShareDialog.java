@@ -101,11 +101,7 @@ public final class CloudShareDialog {
                         } else if (listing.needsLogin()) {
                             promptLogin(listing.error);
                         } else {
-                            new AlertDialog.Builder(activity)
-                                    .setTitle("解析失败")
-                                    .setMessage(listing.error)
-                                    .setPositiveButton("知道了", null)
-                                    .show();
+                            showError("解析失败", listing.error, listing.detail);
                         }
                     }
                 });
@@ -182,16 +178,57 @@ public final class CloudShareDialog {
                         if (t.needsLogin()) {
                             promptLogin(t.error);
                         } else {
-                            new AlertDialog.Builder(activity)
-                                    .setTitle("无法下载")
-                                    .setMessage(t.error)
-                                    .setPositiveButton("知道了", null)
-                                    .show();
+                            showError("无法下载", t.error, t.detail);
                         }
                     }
                 });
             }
         }).start();
+    }
+
+    /**
+     * 报错，并给出技术细节。
+     *
+     * <p>「服务器返回错误」这种提示对排查毫无帮助。这里的细节包含
+     * 失败的那一步（打开分享 / 列目录 / 取直链）、HTTP 状态码和服务端
+     * 的原始 message。
+     */
+    private void showError(String title, String summary, final String detail) {
+        String msg = summary == null ? "" : summary;
+        AlertDialog.Builder b = new AlertDialog.Builder(activity)
+                .setTitle(title)
+                .setMessage(msg)
+                .setPositiveButton("知道了", null);
+        if (detail != null && !detail.isEmpty()) {
+            b.setNeutralButton("技术细节", new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int which) {
+                    showDetail(detail);
+                }
+            });
+        }
+        b.show();
+    }
+
+    private void showDetail(final String detail) {
+        new AlertDialog.Builder(activity)
+                .setTitle("技术细节")
+                .setMessage(detail)
+                .setPositiveButton("知道了", null)
+                .setNeutralButton("复制", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        android.content.ClipboardManager cm =
+                                (android.content.ClipboardManager)
+                                        activity.getSystemService(
+                                                android.content.Context.CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(android.content.ClipData
+                                    .newPlainText("error", detail));
+                        }
+                    }
+                })
+                .show();
     }
 
     /**

@@ -486,4 +486,11 @@
     <string name="title_pick_mirror">Choose download source · %1$s</string>
     <string name="err_cloud_need_login">Sign-in required</string>
     <string name="msg_downloading">Downloading…</string>
+    <string name="err_cannot_download">Cannot download</string>
+    <string name="btn_error_details">Details</string>
+    <string name="title_error_details">Error details</string>
+    <string name="msg_error_technical">Technical info:</string>
+    <string name="msg_error_no_detail">(no further info)</string>
+    <string name="btn_copy">Copy</string>
+    <string name="log_error_copied">Error copied</string>
 </resources>
