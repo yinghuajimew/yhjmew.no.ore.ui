@@ -195,9 +195,14 @@ public final class CloudMirrorResolver {
         return lastReason;
     }
 
-    /** 某家是否已登录（供设置页显示） */
+    /**
+     * 某家是否已登录（供设置页显示）。
+     *
+     * <p>用 hasCredential 而不是 has：123 和光鸭的凭据在 localStorage 里，
+     * cookie 可能是空的。只看 cookie 会把已登录显示成未登录。
+     */
     public static boolean isLoggedIn(CloudLink.Platform platform) {
-        return store != null && store.has(platform);
+        return store != null && store.hasCredential(platform);
     }
 
     /** 未使用的占位，避免 IDE 提示 —— 列表为空时的兜底 */

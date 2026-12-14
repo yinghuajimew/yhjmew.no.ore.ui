@@ -85,7 +85,50 @@ public final class CredentialStore {
         if (prefs == null) {
             return;
         }
-        prefs.edit().remove(KEY_PREFIX + platform.name()).apply();
+        prefs.edit()
+                .remove(KEY_PREFIX + platform.name())
+                .remove(TOKEN_PREFIX + platform.name())
+                .apply();
+    }
+
+    // ---------------------------------------------------------------- localStorage token
+
+    private static final String TOKEN_PREFIX = "token_";
+
+    /**
+     * 取 localStorage 里的登录凭据（123 的 authorToken、光鸭的 credentials）。
+     *
+     * <p>这两家的登录态不在 cookie 里，用 Bearer token。单独一个命名空间
+     * 存，避免和 cookie 混在一起。
+     */
+    public String getToken(CloudLink.Platform platform) {
+        if (prefs == null) {
+            return null;
+        }
+        try {
+            String v = prefs.getString(TOKEN_PREFIX + platform.name(), null);
+            return v == null || v.isEmpty() ? null : v;
+        } catch (Exception e) {
+            prefs.edit().remove(TOKEN_PREFIX + platform.name()).apply();
+            return null;
+        }
+    }
+
+    public void saveToken(CloudLink.Platform platform, String token) {
+        if (prefs == null || token == null || token.trim().isEmpty()) {
+            return;
+        }
+        prefs.edit().putString(TOKEN_PREFIX + platform.name(), token.trim()).apply();
+    }
+
+    /**
+     * 这家是否已登录。
+     *
+     * <p>不能只看 cookie：123 和光鸭登录后 cookie 可能是空的，
+     * 真正的凭据在 token 里。也不知道 token 是什么就当成没登。
+     */
+    public boolean hasCredential(CloudLink.Platform platform) {
+        return get(platform) != null || getToken(platform) != null;
     }
 
     /** 设置页「清除全部登录信息」 */

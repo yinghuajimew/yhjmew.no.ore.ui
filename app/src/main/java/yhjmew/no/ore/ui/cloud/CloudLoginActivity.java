@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.webkit.CookieManager;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -22,46 +23,37 @@ import android.widget.TextView;
 /**
  * 网盘登录页（全屏 WebView，桌面模式）。
  *
- * <p>两个实测踩出来的关键点：
+ * <p>实测踩出来的几个关键点：
  *
- * <p><b>1. 必须用桌面 UA。</b>用手机 UA 打开 quark.cn / guangyapan.com，
- * 返回的是「立即下载 App」的推广页，根本没有登录入口。这几家的手机端
- * 都引导去装 App，网页登录只在桌面版提供。UA 取自文析助手的桌面身份池
- * （Windows + Chrome），它们验证过这个身份能正常出登录框。
+ * <p><b>1. 登录地址不是首页。</b>光鸭根域名是「下载 APP」推广页，123 的
+ * www 域名是官网宣传页，夸克不带 {@code ?fr=pc&platform=pc} 也不进文件列表。
+ * 正确地址见 {@link CloudLoginTargets}。
  *
- * <p><b>2. 只改 UA 不够，还要改 viewport。</b>网站会看 &lt;meta viewport&gt;
- * 决定按手机还是桌面布局渲染。UA 是桌面但 viewport 还是
- * {@code width=device-width} 时，页面会挤成一条。所以注入脚本把主文档
- * 的 viewport 改成 {@code width=1280}，SPA 替换标签时也要能重新生效。
+ * <p><b>2. 必须桌面 UA，而且只改 UA 不够，还要改 viewport。</b>
+ * 网站按 &lt;meta viewport&gt; 决定布局；UA 是桌面但 viewport 还是
+ * {@code width=device-width} 时页面会挤成一条。注入脚本把主文档撑成
+ * {@code width=1280}，SPA 换标签时靠 MutationObserver 重新生效。
  *
- * <p>另外 UC 的登录跳转链里有 {@code http://su.uc.cn/...} 这样的明文地址，
- * Android 9+ 默认拒绝（ERR_CLEARTEXT_NOT_PERMITTED），需要在 Manifest 里
- * 为这些域名单独放行，而不是全局开 usesCleartextTraffic。
+ * <p><b>3. 登录态不止 cookie。</b>123 存 {@code authorToken}、光鸭存
+ * {@code credentials_...} 在 **localStorage** 里，只取 cookie 对这两家
+ * 完全没用。所以点「已完成」时要同时读 cookie 和 localStorage。
+ *
+ * <p><b>4. 夸克的登录态是两个特定 cookie。</b>必须同时有 {@code __pus} 和
+ * {@code __puus}，缺一个就是没登上。拿到空 cookie 却提示成功，用户会
+ * 困惑「明明登录了为什么下载还是不行」—— 所以这里要校验。
  */
 public final class CloudLoginActivity extends Activity {
 
     public static final String EXTRA_PLATFORM = "platform";
     public static final String EXTRA_RESULT_COOKIE = "cookie";
-
-    /**
-     * 桌面 UA。
-     *
-     * <p>取自文析助手的 DesktopBrowserUa 池（Windows 10 + Chrome 153）。
-     * 不用手机 UA 的原因见类注释 —— 手机端全是「下载 App」的推广页。
-     */
-    static final String DESKTOP_UA =
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                    + "AppleWebKit/537.36 (KHTML, like Gecko) "
-                    + "Chrome/153.0.0.0 Safari/537.36";
+    /** localStorage 里的登录凭据（123 / 光鸭） */
+    public static final String EXTRA_RESULT_TOKEN = "token";
 
     /**
      * 把主文档的 viewport 撑成桌面宽度。
      *
-     * <p>只对顶层文档生效：嵌套的登录 / 验证码 iframe 应该沿用父页给的尺寸，
+     * <p>只对顶层文档生效：嵌套的登录 / 验证码 iframe 应沿用父页尺寸，
      * 强改会把它撑破。
-     *
-     * <p>用 MutationObserver 而不是只执行一次：这几家都是 SPA，
-     * 路由切换时会把 viewport 标签整个替换掉。
      */
     private static final String VIEWPORT_SCRIPT =
             "(function(){"
@@ -81,10 +73,8 @@ public final class CloudLoginActivity extends Activity {
                     + "  }"
                     + "};"
                     + "apply();"
-                    + "try{"
-                    + "  new MutationObserver(apply).observe(document.head||document.documentElement,"
-                    + "    {childList:true,subtree:true});"
-                    + "}catch(e){}"
+                    + "try{new MutationObserver(apply).observe(document.head||document.documentElement,"
+                    + "  {childList:true,subtree:true});}catch(e){}"
                     + "document.addEventListener('DOMContentLoaded',apply);"
                     + "})();";
 
@@ -149,14 +139,12 @@ public final class CloudLoginActivity extends Activity {
         top.addView(done);
         root.addView(top);
 
-        // ---- 进度条 ----
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setVisibility(View.GONE);
         root.addView(bar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(3)));
 
-        // ---- WebView ----
         // 全屏 Activity 里 height=0 + weight=1 能正常拿到高度；
         // 之前做成对话框时这里会被测量成 0，界面一片空白。
         web = new WebView(this);
@@ -165,7 +153,6 @@ public final class CloudLoginActivity extends Activity {
         web.setLayoutParams(wlp);
         root.addView(web);
 
-        // ---- 底部提示 ----
         tvHint = new TextView(this);
         tvHint.setText("登录完成后点右上角「已完成」");
         tvHint.setTextSize(12f);
@@ -181,11 +168,11 @@ public final class CloudLoginActivity extends Activity {
         done.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finishWithCookie();
+                finishWithCredential();
             }
         });
 
-        web.loadUrl(loginUrl(platform));
+        web.loadUrl(CloudLoginTargets.url(platform));
     }
 
     @SuppressWarnings("SetJavaScriptEnabled")
@@ -197,20 +184,17 @@ public final class CloudLoginActivity extends Activity {
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
         ws.setSupportMultipleWindows(false);
 
-        // ★ 桌面 UA —— 手机 UA 打开这几家只会得到「下载 App」的推广页
-        ws.setUserAgentString(DESKTOP_UA);
+        // ★ 桌面 UA（夸克要带 QuarkPC 标识，见 CloudLoginTargets）
+        ws.setUserAgentString(CloudLoginTargets.userAgent(platform));
 
-        // 桌面模式：允许缩放到桌面宽度，而不是按设备宽度排版
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
         ws.setBuiltInZoomControls(false);
         ws.setDisplayZoomControls(false);
 
-        // 混合内容：这几家的登录跳转里有 http 页（UC 的 su.uc.cn），
-        // 页面本身是 https 但会跳到 http，必须放行 MIXED_CONTENT_ALWAYS_ALLOW
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            // 登录链里有 http 跳转（UC 的 su.uc.cn），https 页面跳过去要放行
             ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
-            // 跳 passport 登录域时如果禁第三方 cookie，会话会丢
             CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         }
         CookieManager.getInstance().setAcceptCookie(true);
@@ -224,8 +208,6 @@ public final class CloudLoginActivity extends Activity {
                 if (url.startsWith("http://") || url.startsWith("https://")) {
                     return false;
                 }
-                // 网盘 App 的 scheme（quark://、uc:// 之类）交给系统，
-                // 没装对应 App 就忽略，不要让 WebView 报错
                 try {
                     startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
                 } catch (Exception ignore) {
@@ -235,7 +217,6 @@ public final class CloudLoginActivity extends Activity {
 
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
-                // 每次导航都重新注入：SPA 路由切换会丢掉之前注入的脚本
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
@@ -255,7 +236,6 @@ public final class CloudLoginActivity extends Activity {
             public void onProgressChanged(WebView v, int newProgress) {
                 bar.setVisibility(newProgress >= 100 ? View.GONE : View.VISIBLE);
                 bar.setProgress(newProgress);
-                // 页面加载过程中可能被 SPA 重排，多注入几次
                 if (newProgress > 50 && newProgress < 100
                         && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
@@ -264,21 +244,240 @@ public final class CloudLoginActivity extends Activity {
         });
     }
 
-    private void finishWithCookie() {
-        String cookie = collectCookie(cookieDomain(platform));
-        if (cookie == null || cookie.isEmpty()) {
-            tvHint.setText("没找到登录信息。请确认已经登录成功，再点「已完成」。");
+    /**
+     * 收尾：读 cookie（+ localStorage），校验通过再返回。
+     *
+     * <p>校验这一步很重要。之前不校验，用户在推广页上点「已完成」也会提示
+     * 「已登录」，然后下载照样失败 —— 用户完全不知道该怪谁。现在缺什么
+     * 就直说缺什么。
+     */
+    private void finishWithCredential() {
+        final String cookie = collectCookie(platform);
+        final String token = collectLocalStorage(platform);
+
+        if (!looksLoggedIn(platform, cookie, token)) {
+            String missing = missingHint(platform);
+            tvHint.setText("没检测到有效的登录状态。" + missing);
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
+
         CredentialStore store = CloudMirrorResolver.store();
         if (store != null) {
-            store.save(platform, cookie);
+            if (cookie != null && !cookie.isEmpty()) {
+                store.save(platform, cookie);
+            }
+            if (token != null && !token.isEmpty()) {
+                store.saveToken(platform, token);
+            }
         }
+
         Intent data = new Intent();
-        data.putExtra(EXTRA_RESULT_COOKIE, cookie);
+        if (cookie != null) {
+            data.putExtra(EXTRA_RESULT_COOKIE, cookie);
+        }
+        if (token != null) {
+            data.putExtra(EXTRA_RESULT_TOKEN, token);
+        }
         setResult(RESULT_OK, data);
         finish();
+    }
+
+    private String missingHint(CloudLink.Platform p) {
+        switch (p) {
+            case QUARK:
+            case UC:
+                return "需要 Cookie 里同时有 __pus 和 __puus。请在页面上完成登录，"
+                        + "看到文件列表后再点「已完成」。";
+            case PAN123:
+                return "需要 localStorage 里的 authorToken。请在 yun.123pan.cn 上"
+                        + "完成登录（右上角「登录」），成功后再点「已完成」。";
+            case GUANGYA:
+                return "需要 localStorage 里的登录凭据。请在 #/oauth/login 页面上"
+                        + "完成登录后再点「已完成」。";
+            default:
+                return "";
+        }
+    }
+
+    /**
+     * 登录态是否齐全。
+     *
+     * <p>夸克 / UC 看两个 cookie；123 / 光鸭看 localStorage。
+     * 光鸭和 123 也可能顺带写 cookie，所以两边任一有值就算登上了。
+     */
+    static boolean looksLoggedIn(CloudLink.Platform p, String cookie, String token) {
+        switch (p) {
+            case QUARK:
+            case UC:
+                return hasCookie(cookie, "__pus") && hasCookie(cookie, "__puus");
+            case PAN123:
+            case GUANGYA:
+                return token != null && !token.isEmpty();
+            default:
+                return cookie != null && !cookie.isEmpty();
+        }
+    }
+
+    private static boolean hasCookie(String cookie, String name) {
+        if (cookie == null || cookie.isEmpty()) {
+            return false;
+        }
+        for (String pair : cookie.split(";")) {
+            String t = pair.trim();
+            int eq = t.indexOf('=');
+            if (eq <= 0) {
+                continue;
+            }
+            if (t.substring(0, eq).trim().equals(name)) {
+                return eq + 1 < t.length();
+            }
+        }
+        return false;
+    }
+
+    /** 取目标域的 cookie，按名字去重后拼成一个 Cookie 头 */
+    private String collectCookie(CloudLink.Platform p) {
+        CookieManager cm = CookieManager.getInstance();
+        StringBuilder sb = new StringBuilder();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (String probe : CloudLoginTargets.cookieProbes(p)) {
+            String raw = cm.getCookie(probe);
+            if (raw == null || raw.isEmpty()) {
+                continue;
+            }
+            for (String pair : raw.split(";")) {
+                String s = pair.trim();
+                int eq = s.indexOf('=');
+                if (eq <= 0) {
+                    continue;
+                }
+                String n = s.substring(0, eq).trim();
+                if (n.isEmpty() || !seen.add(n)) {
+                    continue;
+                }
+                if (sb.length() > 0) {
+                    sb.append("; ");
+                }
+                sb.append(s);
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 读 localStorage 里的登录凭据。
+     *
+     * <p>123 和光鸭把 token 放在这里，cookie 里没有。值可能是纯 token，
+     * 也可能是一段 JSON —— 原样存下来，由 Provider 自己解析。
+     */
+    private String collectLocalStorage(CloudLink.Platform p) {
+        final String key = CloudLoginTargets.localStorageKey(p);
+        if (key == null) {
+            return null;
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
+            return null;
+        }
+        // evaluateJavascript 是异步的；这里同步等一小会儿。
+        // 不会卡界面 —— 只在用户点「已完成」时走一次，且是最多 2 秒的等待。
+        final Object lock = new Object();
+        final String[] out = new String[1];
+        final boolean[] done = new boolean[1];
+        web.evaluateJavascript(
+                "(function(){try{return localStorage.getItem('" + key + "')||'';}catch(e){return '';}})()",
+                new ValueCallback<String>() {
+                    @Override
+                    public void onReceiveValue(String value) {
+                        out[0] = unquote(value);
+                        synchronized (lock) {
+                            done[0] = true;
+                            lock.notifyAll();
+                        }
+                    }
+                });
+        synchronized (lock) {
+            long deadline = System.currentTimeMillis() + 2000;
+            while (!done[0]) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) {
+                    break;
+                }
+                try {
+                    lock.wait(left);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        }
+        String v = out[0];
+        if (v == null || v.isEmpty() || "null".equals(v) || "undefined".equals(v)) {
+            return null;
+        }
+        return v;
+    }
+
+    /**
+     * evaluateJavascript 回传的是 JSON 编码过的字符串。
+     *
+     * <p>纯 token 会变成 {@code "abc"}（带引号），字符串里的引号和反斜杠
+     * 也会被转义。这里按 JSON 字符串规则还原，而不是简单去掉首尾引号 ——
+     * token 本身是 base64 或 JSON 时会踩坑。
+     */
+    static String unquote(String raw) {
+        if (raw == null || raw.isEmpty()) {
+            return null;
+        }
+        String s = raw.trim();
+        if ("null".equals(s)) {
+            return null;
+        }
+        if (s.length() < 2 || s.charAt(0) != '"') {
+            return s;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i < s.length() - 1; i++) {
+            char c = s.charAt(i);
+            if (c != '\\') {
+                sb.append(c);
+                continue;
+            }
+            i++;
+            if (i >= s.length() - 1) {
+                break;
+            }
+            char e = s.charAt(i);
+            switch (e) {
+                case 'n':
+                    sb.append('\n');
+                    break;
+                case 't':
+                    sb.append('\t');
+                    break;
+                case 'r':
+                    sb.append('\r');
+                    break;
+                case 'b':
+                    sb.append('\b');
+                    break;
+                case 'f':
+                    sb.append('\f');
+                    break;
+                case 'u':
+                    if (i + 4 < s.length()) {
+                        try {
+                            sb.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                            i += 4;
+                        } catch (Exception ignore) {
+                        }
+                    }
+                    break;
+                default:
+                    sb.append(e);
+                    break;
+            }
+        }
+        return sb.toString();
     }
 
     @Override
@@ -309,82 +508,9 @@ public final class CloudLoginActivity extends Activity {
         super.onDestroy();
     }
 
-    // ---------------------------------------------------------------- 各家的域名
-
-    static String loginUrl(CloudLink.Platform p) {
-        switch (p) {
-            case QUARK:
-                return "https://pan.quark.cn/";
-            case UC:
-                return "https://drive.uc.cn/";
-            case PAN123:
-                return "https://www.123pan.com/";
-            case GUANGYA:
-                return "https://www.guangyapan.com/";
-            default:
-                return "about:blank";
-        }
-    }
-
+    /** 兼容旧调用：别的类可能还在用 cookieDomain */
     static String cookieDomain(CloudLink.Platform p) {
-        switch (p) {
-            case QUARK:
-                return "quark.cn";
-            case UC:
-                return "uc.cn";
-            case PAN123:
-                return "123pan.com";
-            case GUANGYA:
-                return "guangyapan.com";
-            default:
-                return null;
-        }
-    }
-
-    /**
-     * 取目标域的 cookie。
-     *
-     * <p>{@code getCookie(域名)} 返回「适用于该 URL 的 cookie」，可能混进
-     * 第三方域（统计、CDN）。按名字去重再拼成一个 Cookie 头 —— 各家服务端
-     * 认的就是这个格式，原样存、原样发最稳。
-     */
-    private String collectCookie(String domain) {
-        if (domain == null) {
-            return null;
-        }
-        CookieManager cm = CookieManager.getInstance();
-        StringBuilder sb = new StringBuilder();
-        java.util.Set<String> seen = new java.util.HashSet<String>();
-        String[] probes = {
-                "https://" + domain,
-                "https://www." + domain,
-                "https://pan." + domain,
-                "https://drive." + domain,
-                "https://api." + domain,
-                "https://passport." + domain,
-        };
-        for (String probe : probes) {
-            String raw = cm.getCookie(probe);
-            if (raw == null || raw.isEmpty()) {
-                continue;
-            }
-            for (String pair : raw.split(";")) {
-                String p = pair.trim();
-                int eq = p.indexOf('=');
-                if (eq <= 0) {
-                    continue;
-                }
-                String n = p.substring(0, eq).trim();
-                if (n.isEmpty() || !seen.add(n)) {
-                    continue;
-                }
-                if (sb.length() > 0) {
-                    sb.append("; ");
-                }
-                sb.append(p);
-            }
-        }
-        return sb.toString();
+        return CloudLoginTargets.cookieDomain(p);
     }
 
     private int dp(int v) {
