@@ -21,30 +21,30 @@ public final class DownloadConfig {
     static final int DEFAULT_THREADS = 4;
 
     /** 下限 1（等于不分段，服务器不认 Range 时也就是这个数） */
-    static final int MIN_THREADS = 1;
+    public static final int MIN_THREADS = 1;
 
     /**
      * 上限 16。再高意义不大：一个包被切成 16 段之后，每段的握手开销
      * 和限流风险都上来了，实测反而慢。
      */
-    static final int MAX_THREADS = 16;
+    public static final int MAX_THREADS = 16;
 
     /** 设置里给的预设档位 */
-    static final int[] PRESETS = {1, 2, 4, 8, 16};
+    public static final int[] PRESETS = {1, 2, 4, 8, 16};
 
     private DownloadConfig() {
     }
 
     public static int getThreads(Context ctx) {
         int v = prefs(ctx).getInt(KEY_THREADS, DEFAULT_THREADS);
-        public return clamp(v);
+        return clamp(v);
     }
 
     public static void setThreads(Context ctx, int threads) {
         prefs(ctx).edit().putInt(KEY_THREADS, clamp(threads)).apply();
     }
 
-    static int clamp(int v) {
+    public static int clamp(int v) {
         if (v < MIN_THREADS) {
             return MIN_THREADS;
         }

@@ -61,7 +61,7 @@ public class MainActivity extends AppCompatActivity {
     /**
      * 通知栏「继续」失败时带上它，让应用自己打开下载页
      */
-    static final String EXTRA_OPEN_DOWNLOADS = "yhjmew.no.ore.ui.OPEN_DOWNLOADS";
+    public static final String EXTRA_OPEN_DOWNLOADS = "yhjmew.no.ore.ui.OPEN_DOWNLOADS";
 
     private static final String DEFAULT_PKG_NAME = "com.mojang.minecraftpe";
     private static final int SO_PKG_MAX_LENGTH = 34;

@@ -491,7 +491,7 @@ public final class SegmentIo {
         return true;
     }
 
-    static void copy(File src, File dst) throws Exception {
+    public static void copy(File src, File dst) throws Exception {
         FileInputStream in = new FileInputStream(src);
         FileOutputStream out = new FileOutputStream(dst);
         try {
