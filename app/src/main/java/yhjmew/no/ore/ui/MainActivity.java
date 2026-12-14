@@ -224,7 +224,7 @@ public class MainActivity extends AppCompatActivity {
     /**
      * 打开下载管理页（主页和版本列表都能进来）
      */
-    void showDownloadManager() {
+    public void showDownloadManager() {
         new DownloadManagerDialog(this).show();
     }
 
@@ -378,7 +378,7 @@ public class MainActivity extends AppCompatActivity {
      *
      * <p>下载页选完模式后直接走这里，会先确认存储权限再动包。
      */
-    void startProcessingFile(final File apkFile, final boolean cloneMode) {
+    public void startProcessingFile(final File apkFile, final boolean cloneMode) {
         if (apkFile == null || !apkFile.exists()) {
             showToast(getString(R.string.err_apk_missing));
             return;
@@ -475,7 +475,7 @@ public class MainActivity extends AppCompatActivity {
      */
 
 
-    boolean checkAndRequestPermissions() {
+    public boolean checkAndRequestPermissions() {
         if (Build.VERSION.SDK_INT >= 30) {
             if (!Environment.isExternalStorageManager()) {
                 printLog(getString(R.string.msg_need_all_files));

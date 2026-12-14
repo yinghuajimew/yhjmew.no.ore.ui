@@ -67,11 +67,11 @@ public final class DownloadManagerDialog {
         boolean wasRunning;
     }
 
-    DownloadManagerDialog(Activity activity) {
+    public DownloadManagerDialog(Activity activity) {
         this.activity = activity;
     }
 
-    void show() {
+    public void show() {
         float dp = activity.getResources().getDisplayMetrics().density;
         int pad = (int) (16 * dp);
 
@@ -148,7 +148,7 @@ public final class DownloadManagerDialog {
     private Runnable mTicker;
 
     /** 打开下载页并立刻开始下载（从版本列表点进来时用） */
-    void showAndDownload(final String versionAll, final String directUrl) {
+    public void showAndDownload(final String versionAll, final String directUrl) {
         showAndDownload(versionAll, directUrl, -1);
     }
 
@@ -156,7 +156,7 @@ public final class DownloadManagerDialog {
      * @param expectedTotal 版本列表给的整包大小；探测拿不到总长时拿它顶着，
      *                      百分比才有得算
      */
-    void showAndDownload(final String versionAll, final String directUrl, long expectedTotal) {
+    public void showAndDownload(final String versionAll, final String directUrl, long expectedTotal) {
         show();
         startDownload(versionAll, directUrl, expectedTotal);
     }

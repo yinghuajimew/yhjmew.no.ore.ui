@@ -196,10 +196,10 @@ public final class SegmentIo {
      * 知道了总长就得整轮重划，那个决定只能由外层做。
      */
     public static final class SizeDiscovered extends Exception {
-        final long total;
+        public final long total;
 
-          SizeDiscovered(long total) {
-              this.total = total;
+        public SizeDiscovered(long total) {
+            this.total = total;
         }
     }
 

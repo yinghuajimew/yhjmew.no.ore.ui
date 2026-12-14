@@ -43,7 +43,7 @@ import java.util.List;
 public final class VersionPickerDialog {
 
     /** 选好版本并要求下载 */
-    interface OnPickListener {
+    public interface OnPickListener {
         void onDownloadRequested(VersionRepo.Entry entry);
     }
 
@@ -57,12 +57,12 @@ public final class VersionPickerDialog {
     private String lastQuery = "";
     private AlertDialog dialogRef;
 
-    VersionPickerDialog(Activity activity, OnPickListener listener) {
+    public VersionPickerDialog(Activity activity, OnPickListener listener) {
         this.activity = activity;
         this.listener = listener;
     }
 
-    void show() {
+    public void show() {
         float dp = activity.getResources().getDisplayMetrics().density;
         int pad = (int) (16 * dp);
 
