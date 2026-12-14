@@ -233,7 +233,7 @@ public final class SegmentIo {
      *                   {@link SizeDiscovered} 让外层重划分段 —— 边下边把
      *                   进度条救回来，而不是一路显示 0%
      */
-    static void fetch(String url, String ua, File part, long start, long len,
+    public static void fetch(String url, String ua, File part, long start, long len,
                       AtomicLong counter, boolean multi,
                       CancelCheck cancel, ConnHook hook,
                       boolean totalKnown) throws Exception {

@@ -10,6 +10,7 @@ import yhjmew.no.ore.ui.download.VersionRepo;
 import yhjmew.no.ore.ui.ui.DisclaimerDialog;
 import yhjmew.no.ore.ui.update.UpdateManager;
 import yhjmew.no.ore.ui.utils.LanguageUtils;
+import yhjmew.no.ore.ui.utils.Utils;
 
 
 
