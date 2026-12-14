@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
 /**
  * 网盘分享链接的识别与拆解。
  *
- * <p>支持三家：夸克、UC、123 网盘。三家的链接形态差别不大，都是
+ * <p>支持四家：夸克、UC、123、光鸭。链接形态差别不大，都是
  * {@code https://<域名>/s/<shareId>}，提取码有时在 {@code ?pwd=xxxx}，
  * 有时是用户另外粘贴的四位字母数字。
  *
@@ -20,7 +20,8 @@ public final class CloudLink {
     public enum Platform {
         QUARK("夸克网盘"),
         UC("UC 网盘"),
-        PAN123("123 网盘");
+        PAN123("123 网盘"),
+        GUANGYA("光鸭云盘");
 
         public final String label;
 
@@ -55,6 +56,9 @@ public final class CloudLink {
     // 123：https://www.123pan.com/s/xxxx-xxxx   或   /s/xxxxx
     private static final Pattern PAN123_PATH =
             Pattern.compile("/(?:s|123pan)/([A-Za-z0-9_-]+)");
+    // 光鸭：https://www.guangyapan.com/s/1977543973513842718_aetomuS_zVounLE5
+    private static final Pattern GUANGYA_PATH =
+            Pattern.compile("/s/([A-Za-z0-9_]+)");
 
     // 提取码：?pwd=abcd / ?passcode=abcd / 123 网盘的 ?sk=1234
     private static final Pattern CODE_QUERY =
@@ -104,6 +108,9 @@ public final class CloudLink {
                 || normalized.equals("123pan.cn") || normalized.endsWith(".123pan.cn")) {
             platform = Platform.PAN123;
             pathPattern = PAN123_PATH;
+        } else if (normalized.equals("guangyapan.com") || normalized.endsWith(".guangyapan.com")) {
+            platform = Platform.GUANGYA;
+            pathPattern = GUANGYA_PATH;
         } else {
             return null;
         }

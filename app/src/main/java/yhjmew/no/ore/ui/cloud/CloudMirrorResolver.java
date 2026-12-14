@@ -40,6 +40,8 @@ public final class CloudMirrorResolver {
                 return new UcProvider(store);
             case PAN123:
                 return new Pan123Provider(store);
+            case GUANGYA:
+                return new GuangyaProvider(store);
             default:
                 return null;
         }

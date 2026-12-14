@@ -159,8 +159,10 @@ public class QuarkProvider implements CloudProvider {
                         o.optString("updated_at", "")));
             }
 
-            int total = data.optInt("total", 0);
-            if (total <= 0 || page * pageSize >= total) {
+            // total 实测是 null（不是数字），optInt 会返回 0。
+            // 用它判断分页会让第一页就 break，只拿到一页。
+            // 改成看本页是否装满：没装满就说明到底了。
+            if (list.length() < pageSize) {
                 break;
             }
         }
@@ -274,8 +276,11 @@ public class QuarkProvider implements CloudProvider {
                         msg.isEmpty() ? "分享已失效" : msg);
             }
             if (code == 31001 || msg.contains("登录") || msg.contains("未授权")) {
+                // 实测：取直链时游客拿到的是
+                //   {"status":401,"code":31001,"message":"require login [share missing]"}
+                // 列目录不需要登录，只有 file/download 这一步要求。
                 throw new CloudException(CloudException.Reason.LOGIN_REQUIRED,
-                        msg.isEmpty() ? "需要登录" : msg);
+                        "取下载地址需要登录" + platform.label);
             }
             throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
                     msg.isEmpty() ? platform.label + " 请求失败" : msg,
