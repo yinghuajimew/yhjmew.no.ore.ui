@@ -25,6 +25,19 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
+      # ★ 临时验证：确认分片下载的新代码没被 R8 当死代码裁掉。
+      #   mapping.txt 记录混淆前后对应关系，找不到就说明没保留。
+      - name: Verify segmented download survived R8
+        run: |
+          M=app/build/outputs/mapping/debug/mapping.txt
+          echo "mapping exists: $(test -f $M && echo yes || echo no)"
+          if [ -f "$M" ]; then
+            echo '--- downloadApk 相关 ---'
+            grep -i 'downloadApk' "$M" || echo '(none)'
+            echo '--- 类名含 UpdateManager ---'
+            grep -i 'UpdateManager' "$M" || echo '(none)'
+          fi
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v7.0.2
         with:
