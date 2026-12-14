@@ -1,5 +1,7 @@
 package yhjmew.no.ore.ui.ui;
 
+import yhjmew.no.ore.ui.R;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
