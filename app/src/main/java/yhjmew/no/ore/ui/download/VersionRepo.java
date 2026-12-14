@@ -61,7 +61,7 @@ public final class VersionRepo {
      * 一条版本记录
      */
     public static final class Entry {
-        String versionAll;      // 1.26.60.4
+        public String versionAll;      // 1.26.60.4
         String version;         // 1.26.60（正式版会少一位）
         boolean beta;           // is_beta == 1
         String updateTime;
@@ -83,7 +83,7 @@ public final class VersionRepo {
          *
          * @return 字节数；解析不出来返回 -1
          */
-        long estimatedTotalBytes() {
+        public long estimatedTotalBytes() {
             if (fileSize == null || fileSize.isEmpty()) {
                 return -1;
             }
