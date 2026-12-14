@@ -136,6 +136,11 @@ public final class MirrorLink {
         if (q >= 0) {
             lower = lower.substring(0, q);
         }
+        // .apks 是 Google Play 的官方分包格式，不是可改写的单体 APK，
+        // 走到下载器也只会产出一个装不上的包。这里直接不认。
+        if (lower.endsWith(".apks")) {
+            return false;
+        }
         return lower.endsWith(".apk") || lower.endsWith(".zip")
                 || lower.endsWith(".bin") || lower.endsWith(".7z");
     }

@@ -467,4 +467,8 @@
     <string name="fmt_latest_version">最新版本: </string>
     <string name="fmt_min_version_short">最低版本</string>
     <string name="fmt_file">📦 文件: </string>
+    <string name="title_cloud_threads">网盘下载分片数</string>
+    <string name="msg_cloud_threads_hint">单个文件，用于夸克 / UC / 光鸭 / 123 等网盘。这些 CDN 对单连接限速很凶，段数越多越快。默认 32；填 1 等于不分片。</string>
+    <string name="title_max_tasks">同时下载数量</string>
+    <string name="msg_max_tasks_hint">同时下几个文件。受内存和磁盘限制，跟网速无关。默认 3。</string>
 </resources>

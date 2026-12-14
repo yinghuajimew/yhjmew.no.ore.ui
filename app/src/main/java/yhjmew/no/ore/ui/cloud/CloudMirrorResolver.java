@@ -64,13 +64,22 @@ public final class CloudMirrorResolver {
             return null;
         }
         try {
-            ShareSession session = provider.openShare(link);
-            java.util.List<CloudEntry> files = provider.list(session, session.rootId);
-            CloudEntry target = pickFile(files);
-            if (target == null) {
-                lastError = "分享里没有可下载的文件";
+            final ShareSession session = provider.openShare(link);
+            // 递归展开（分享可能是个文件夹），并排除 .apks 官方分包
+            CloudFileFlattener flattener = new CloudFileFlattener(
+                    new CloudFileFlattener.Fetcher() {
+                        @Override
+                        public java.util.List<CloudEntry> list(String parentId)
+                                throws CloudException {
+                            return provider.list(session, parentId);
+                        }
+                    });
+            java.util.List<CloudEntry> files = flattener.flatten(session.rootId);
+            if (files.isEmpty()) {
+                lastError = "分享里没有可处理的 APK（.apks 官方分包不支持）";
                 return null;
             }
+            CloudEntry target = files.get(0);
             DownloadTarget t = provider.resolve(session, target);
             lastError = null;
             return t.url;
@@ -81,29 +90,6 @@ public final class CloudMirrorResolver {
             lastError = e.getClass().getSimpleName() + ": " + e.getMessage();
             return null;
         }
-    }
-
-    /**
-     * 从列表里挑一个可下载的文件。
-     *
-     * <p>优先 .apk（这个工具只处理安装包），其次任意文件 —— 上游可能把包
-     * 命名成别的后缀或放在子目录里。子目录不递归：分享通常就是一层。
-     */
-    private static CloudEntry pickFile(java.util.List<CloudEntry> files) {
-        if (files == null || files.isEmpty()) {
-            return null;
-        }
-        for (CloudEntry e : files) {
-            if (!e.directory && e.name != null && e.name.toLowerCase().endsWith(".apk")) {
-                return e;
-            }
-        }
-        for (CloudEntry e : files) {
-            if (!e.directory) {
-                return e;
-            }
-        }
-        return null;
     }
 
     private static volatile String lastError;

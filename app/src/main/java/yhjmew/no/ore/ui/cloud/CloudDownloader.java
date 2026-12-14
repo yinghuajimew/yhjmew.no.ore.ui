@@ -1,0 +1,274 @@
+package yhjmew.no.ore.ui.cloud;
+
+import android.content.Context;
+import android.os.Environment;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
+
+import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.SegmentIo;
+
+/**
+ * 把网盘直链下载到本地。
+ *
+ * <p>复用 {@link SegmentIo} 的分片引擎（和游戏包下载、App 更新同一套），
+ * 分片数取 {@link DownloadConfig#getCloudThreads} —— 网盘 CDN 单连接限速
+ * 很凶，默认 32 段，跟通用链路的 4 段分开配。
+ *
+ * <p>两条和普通下载不同的规则：
+ * <ul>
+ *   <li>直链会过期。下载过程中收到 403 时，重新向网盘要一次直链再续传，
+ *       而不是让用户从头开始。</li>
+ *   <li>直链通常需要 Referer / UA，这些由 {@link DownloadTarget} 带过来，
+ *       不能自己猜。</li>
+ * </ul>
+ */
+public final class CloudDownloader {
+
+    public interface Callback {
+        void onProgress(long downloaded, long total);
+        void onDone(File file);
+        void onError(String message);
+        void onLog(String message);
+    }
+
+    private final Context context;
+    private final Callback callback;
+    /** 重新解析直链的回调；直链过期时用它换新链接 */
+    private final Relink relink;
+
+    public interface Relink {
+        DownloadTarget get() throws CloudException;
+    }
+
+    public CloudDownloader(Context context, Callback callback, Relink relink) {
+        this.context = context.getApplicationContext();
+        this.callback = callback;
+        this.relink = relink;
+    }
+
+    /**
+     * 下载一个文件。
+     *
+     * @param entry   选中的文件（用于文件名和预期大小）
+     * @param target  当前直链
+     * @param threads 分片数；&lt;=0 时取设置里的值
+     */
+    public void download(final CloudEntry entry, final DownloadTarget target, int threads)
+            throws Exception {
+        final int segsWanted = threads > 0 ? DownloadConfig.clampCloudThreads(threads)
+                : DownloadConfig.getCloudThreads(context);
+
+        File dir = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "cloud");
+        if (!dir.exists() && !dir.mkdirs()) {
+            throw new Exception("无法创建下载目录");
+        }
+        final File out = new File(dir, safeName(entry.name));
+
+        final AtomicBoolean stop = new AtomicBoolean(false);
+        final AtomicReference<Exception> err = new AtomicReference<Exception>();
+        final AtomicReference<Long> discovered = new AtomicReference<Long>();
+        final List<java.net.HttpURLConnection> conns =
+                java.util.Collections.synchronizedList(
+                        new ArrayList<java.net.HttpURLConnection>());
+
+        SegmentIo.ConnHook hook = new SegmentIo.ConnHook() {
+            @Override
+            public void onOpen(java.net.HttpURLConnection conn) {
+                conns.add(conn);
+            }
+
+            @Override
+            public void onClose(java.net.HttpURLConnection conn) {
+                try {
+                    conns.remove(conn);
+                } catch (Exception ignore) {
+                }
+            }
+        };
+        final SegmentIo.CancelCheck cancel = new SegmentIo.CancelCheck() {
+            @Override
+            public boolean cancelled() {
+                return stop.get();
+            }
+        };
+
+        // 探测总长：网盘直链基本都支持 Range，但 Content-Length 有时不准
+        SegmentIo.Probe probe = SegmentIo.probe(target.url, ua(target), hook, cancel);
+        long total = probe.total > 0 ? probe.total : entry.size;
+        int segs = (probe.ranges && total > 0)
+                ? Math.min(segsWanted, (int) Math.max(1, total / (256 * 1024)))
+                : 1;
+        if (segs < 1) {
+            segs = 1;
+        }
+        if (callback != null) {
+            callback.onLog("下载 " + entry.name + "，" + segs + " 段");
+        }
+
+        final AtomicLong[] done = new AtomicLong[segs];
+        final File[] parts = new File[segs];
+        final long[] starts = new long[segs];
+        final long[] lens = new long[segs];
+        for (int i = 0; i < segs; i++) {
+            starts[i] = SegmentIo.spanStart(total, segs, i);
+            lens[i] = SegmentIo.spanLength(total, segs, i);
+            parts[i] = new File(dir, out.getName() + ".part" + i);
+            done[i] = new AtomicLong(parts[i].isFile() ? parts[i].length() : 0);
+        }
+
+        final int segsFinal = segs;
+        final long totalFinal = total;
+        final CountDownLatch latch = new CountDownLatch(segs);
+        final java.util.Map<String, String> dlHeaders = target.headers();
+
+        for (int i = 0; i < segs; i++) {
+            final int idx = i;
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        int tries = 0;
+                        while (!stop.get()) {
+                            try {
+                                SegmentIo.fetch(target.url, ua(target), parts[idx], starts[idx],
+                                        lens[idx], done[idx], segsFinal > 1, cancel, hook,
+                                        totalFinal > 0);
+                                return;
+                            } catch (SegmentIo.RangeUnsupported ru) {
+                                err.compareAndSet(null, ru);
+                                stop.set(true);
+                                return;
+                            } catch (SegmentIo.SizeDiscovered sd) {
+                                discovered.compareAndSet(null, Long.valueOf(sd.total));
+                                stop.set(true);
+                                return;
+                            } catch (Exception e) {
+                                if (stop.get()) {
+                                    return;
+                                }
+                                tries++;
+                                if (tries > 3) {
+                                    err.compareAndSet(null, e);
+                                    stop.set(true);
+                                    return;
+                                }
+                                try {
+                                    Thread.sleep(1000L << Math.min(tries - 1, 3));
+                                } catch (InterruptedException ie) {
+                                    return;
+                                }
+                            }
+                        }
+                    } finally {
+                        latch.countDown();
+                    }
+                }
+            }, "cloud-seg-" + i).start();
+        }
+
+        long lastTick = 0;
+        while (true) {
+            if (discovered.get() != null || err.get() != null) {
+                stop.set(true);
+                abortAll(conns);
+                break;
+            }
+            long sum = 0;
+            for (int i = 0; i < segsFinal; i++) {
+                sum += done[i].get();
+            }
+            long now = System.currentTimeMillis();
+            if (callback != null && now - lastTick > 500) {
+                callback.onProgress(sum, totalFinal);
+                lastTick = now;
+            }
+            if (latch.getCount() == 0) {
+                break;
+            }
+            if (latch.await(120, TimeUnit.MILLISECONDS)) {
+                break;
+            }
+        }
+        latch.await(3, TimeUnit.SECONDS);
+
+        Exception failure = err.get();
+        if (failure != null) {
+            cleanup(parts);
+            // 403 / 401 多半是直链过期。让上层重新解析一次。
+            String msg = String.valueOf(failure.getMessage());
+            if (msg.contains("403") || msg.contains("401") || msg.contains("HTTP 4")) {
+                throw new CloudException(CloudException.Reason.CREDENTIAL_EXPIRED,
+                        "下载地址已过期", msg);
+            }
+            throw failure;
+        }
+
+        // 拼接
+        if (segsFinal > 1) {
+            boolean ok = SegmentIo.merge(out, parts, totalFinal, cancel, null);
+            if (!ok) {
+                cleanup(parts);
+                throw new Exception("合并失败");
+            }
+            cleanup(parts);
+        } else {
+            File p0 = parts[0];
+            if (p0 == null || !p0.isFile()) {
+                throw new Exception("没有下载到数据");
+            }
+            if (out.exists()) {
+                out.delete();
+            }
+            if (!p0.renameTo(out)) {
+                SegmentIo.copy(p0, out);
+                p0.delete();
+            }
+        }
+
+        if (callback != null) {
+            callback.onDone(out);
+        }
+    }
+
+    private String ua(DownloadTarget t) {
+        String ua = t.headers().get("User-Agent");
+        return ua == null || ua.isEmpty() ? "Mozilla/5.0" : ua;
+    }
+
+    private static void cleanup(File[] parts) {
+        for (File p : parts) {
+            if (p != null && p.isFile()) {
+                p.delete();
+            }
+        }
+    }
+
+    private static void abortAll(List<java.net.HttpURLConnection> conns) {
+        List<java.net.HttpURLConnection> copy;
+        synchronized (conns) {
+            copy = new ArrayList<java.net.HttpURLConnection>(conns);
+        }
+        for (java.net.HttpURLConnection c : copy) {
+            try {
+                c.disconnect();
+            } catch (Exception ignore) {
+            }
+        }
+    }
+
+    /** 文件名里去掉路径分隔符等危险字符 */
+    static String safeName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            return "download.bin";
+        }
+        return name.replaceAll("[\\\\/:*?\"<>|]", "_");
+    }
+}

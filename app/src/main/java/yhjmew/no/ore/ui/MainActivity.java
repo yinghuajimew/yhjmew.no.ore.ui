@@ -576,6 +576,34 @@ public class MainActivity extends AppCompatActivity {
         }).show();
     }
 
+    /**
+     * 一个「标题 + 说明 + 档位选择器」的分组。
+     *
+     * <p>设置页有三组同类选项，抽出来避免把同一套按钮代码写三遍。
+     */
+    private void addPickerSection(android.widget.LinearLayout container, float density,
+                                  String title, String hint,
+                                  int[] presets, int min, int max, int current,
+                                  final yhjmew.no.ore.ui.download.ThreadPicker.OnPick onPick) {
+        android.widget.TextView tvTitle = new android.widget.TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextSize(16f);
+        tvTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+        tvTitle.setPadding(0, (int) (10 * density), 0, (int) (4 * density));
+        container.addView(tvTitle);
+
+        android.widget.TextView tvHint = new android.widget.TextView(this);
+        tvHint.setText(hint);
+        tvHint.setTextSize(11f);
+        tvHint.setTextColor(android.graphics.Color.parseColor("#888888"));
+        tvHint.setPadding(0, 0, 0, (int) (8 * density));
+        container.addView(tvHint);
+
+        new yhjmew.no.ore.ui.download.ThreadPicker(
+                this, container, presets, min, max, current, onPick);
+    }
+
     private void showSettingsDialog() {
         final float density = getResources().getDisplayMetrics().density;
         int pad = (int) (20 * density);
@@ -731,114 +759,36 @@ public class MainActivity extends AppCompatActivity {
         threadsDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
         container.addView(threadsDivider);
 
-        android.widget.TextView tvThreadsTitle = new android.widget.TextView(this);
-        tvThreadsTitle.setText(getString(R.string.title_download_threads));
-        tvThreadsTitle.setTextSize(16f);
-        tvThreadsTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
-        tvThreadsTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvThreadsTitle.setPadding(0, 0, 0, (int) (4 * density));
-        container.addView(tvThreadsTitle);
+        // ---------- 下载并发 ----------
+        // 三个独立选项，各自一个 ThreadPicker：
+        //   1. 通用分片数  —— OpenList / 直链那种不限速链路，4 段足够
+        //   2. 网盘分片数  —— 夸克/UC/光鸭等，单连接限速严重，默认 32
+        //   3. 同时下载数  —— 受内存和磁盘 IO 限制，默认 3
+        // 原来是一个值管所有，网盘下载被 4 段卡死，跑不满带宽。
 
-        android.widget.TextView tvThreadsHint = new android.widget.TextView(this);
-        tvThreadsHint.setText(getString(R.string.msg_download_threads_hint));
-        tvThreadsHint.setTextSize(11f);
-        tvThreadsHint.setTextColor(android.graphics.Color.parseColor("#888888"));
-        tvThreadsHint.setPadding(0, 0, 0, (int) (8 * density));
-        container.addView(tvThreadsHint);
+        addPickerSection(container, density,
+                getString(R.string.title_download_threads),
+                getString(R.string.msg_download_threads_hint),
+                DownloadConfig.PRESETS,
+                DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS,
+                DownloadConfig.getThreads(this),
+                value -> DownloadConfig.setThreads(MainActivity.this, value));
 
-        // 预设按钮：1 / 2 / 4 / 8 / 16，最后一个是自定义。
-        // 用按钮而不是 RadioGroup：RadioGroup 得占满一整列，5 个档位竖着排
-        // 太占地方，横着排文字又会挤。
-        final int[] pickedThreads = {DownloadConfig.getThreads(this)};
+        addPickerSection(container, density,
+                getString(R.string.title_cloud_threads),
+                getString(R.string.msg_cloud_threads_hint),
+                DownloadConfig.CLOUD_PRESETS,
+                DownloadConfig.MIN_CLOUD_THREADS, DownloadConfig.MAX_CLOUD_THREADS,
+                DownloadConfig.getCloudThreads(this),
+                value -> DownloadConfig.setCloudThreads(MainActivity.this, value));
 
-        final android.widget.TextView btnCustom = new android.widget.TextView(this);
-        btnCustom.setTextSize(13f);
-        btnCustom.setGravity(android.view.Gravity.CENTER);
-        btnCustom.setPadding(0, (int) (7 * density), 0, (int) (7 * density));
-        btnCustom.setBackgroundResource(R.drawable.bg_black_border);
-        btnCustom.setTextColor(android.graphics.Color.parseColor("#000000"));
-        android.widget.LinearLayout.LayoutParams clp =
-                new android.widget.LinearLayout.LayoutParams(
-                        0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1.4f);
-        btnCustom.setLayoutParams(clp);
-
-        final android.widget.EditText etCustom = new android.widget.EditText(this);
-        etCustom.setTextSize(13f);
-        etCustom.setSingleLine(true);
-        etCustom.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        etCustom.setHint(getString(R.string.hint_download_threads_custom,
-                DownloadConfig.MIN_THREADS, DownloadConfig.MAX_THREADS));
-        etCustom.setVisibility(View.GONE);
-        android.widget.LinearLayout.LayoutParams elp =
-                new android.widget.LinearLayout.LayoutParams(
-                        0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        elp.leftMargin = (int) (6 * density);
-        etCustom.setLayoutParams(elp);
-
-        android.widget.LinearLayout presetRow = new android.widget.LinearLayout(this);
-        presetRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        container.addView(presetRow);
-
-        final java.util.List<android.widget.TextView> presetViews =
-                new java.util.ArrayList<android.widget.TextView>();
-
-        for (final int preset : DownloadConfig.PRESETS) {
-            android.widget.TextView btn = new android.widget.TextView(this);
-            btn.setText(String.valueOf(preset));
-            btn.setTextSize(13f);
-            btn.setGravity(android.view.Gravity.CENTER);
-            btn.setPadding(0, (int) (7 * density), 0, (int) (7 * density));
-            btn.setBackgroundResource(R.drawable.bg_black_border);
-            btn.setTextColor(android.graphics.Color.parseColor("#000000"));
-            android.widget.LinearLayout.LayoutParams lp =
-                    new android.widget.LinearLayout.LayoutParams(
-                            0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            lp.rightMargin = (int) (6 * density);
-            btn.setLayoutParams(lp);
-            btn.setOnClickListener(v -> {
-                pickedThreads[0] = preset;
-                etCustom.setVisibility(View.GONE);
-                refreshThreadPicks(presetViews, btnCustom, preset);
-            });
-            presetViews.add(btn);
-            presetRow.addView(btn);
-        }
-
-        // 当前值不是预设之一 -> 初始就选中「自定义」并把数字填进去
-        boolean isPreset = false;
-        for (int preset : DownloadConfig.PRESETS) {
-            if (preset == pickedThreads[0]) {
-                isPreset = true;
-                break;
-            }
-        }
-        if (!isPreset) {
-            etCustom.setText(String.valueOf(pickedThreads[0]));
-        }
-
-        btnCustom.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                etCustom.setVisibility(View.VISIBLE);
-                etCustom.requestFocus();
-                refreshThreadPicks(presetViews, btnCustom, -1);
-            }
-        });
-
-        final android.widget.LinearLayout customRow = new android.widget.LinearLayout(this);
-        customRow.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        customRow.setPadding(0, (int) (8 * density), 0, 0);
-        customRow.addView(btnCustom);
-        customRow.addView(etCustom);
-        container.addView(customRow);
-
-        if (isPreset) {
-            refreshThreadPicks(presetViews, btnCustom, pickedThreads[0]);
-        } else {
-            // 自定义值：把输入框摆出来，按钮上直接显示当前数字
-            etCustom.setVisibility(View.VISIBLE);
-            refreshThreadPicks(presetViews, btnCustom, -1);
-        }
+        addPickerSection(container, density,
+                getString(R.string.title_max_tasks),
+                getString(R.string.msg_max_tasks_hint),
+                new int[]{1, 2, 3, 4, 6, 8},
+                DownloadConfig.MIN_MAX_TASKS, DownloadConfig.MAX_MAX_TASKS,
+                DownloadConfig.getMaxTasks(this),
+                value -> DownloadConfig.setMaxTasks(MainActivity.this, value));
 
         // ---------- 免责说明 ----------
         View discDivider = new View(this);

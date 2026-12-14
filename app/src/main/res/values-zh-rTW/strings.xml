@@ -504,4 +504,8 @@
     <string name="fmt_latest_version">最新版本:</string>
     <string name="fmt_min_version_short">最低版本</string>
     <string name="fmt_file">📦 檔案:</string>
+    <string name="title_cloud_threads">網盤下載分片數</string>
+    <string name="msg_cloud_threads_hint">單一檔案，用於夸克 / UC / 光鴨 / 123 等網盤。這些 CDN 對單一連線限速很兇，段數越多越快。預設 32；填 1 等於不分片。</string>
+    <string name="title_max_tasks">同時下載數量</string>
+    <string name="msg_max_tasks_hint">同時下幾個檔案。受記憶體和磁碟限制，跟網速無關。預設 3。</string>
 </resources>

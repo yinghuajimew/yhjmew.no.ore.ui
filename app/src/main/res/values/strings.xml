@@ -467,4 +467,8 @@
     <string name="fmt_latest_version">Latest version:</string>
     <string name="fmt_min_version_short">Minimum version</string>
     <string name="fmt_file">📦 File.</string>
+    <string name="title_cloud_threads">Cloud download threads</string>
+    <string name="msg_cloud_threads_hint">Per file, for Quark / UC / Guangya / 123. These CDNs throttle each connection hard, so more segments means more speed. 32 is the default; 1 disables splitting.</string>
+    <string name="title_max_tasks">Simultaneous downloads</string>
+    <string name="msg_max_tasks_hint">How many files download at once. Limited by memory and disk, not by network. 3 is the default.</string>
 </resources>
