@@ -284,7 +284,7 @@ public final class CloudLoginActivity extends Activity {
                         ? "Cookie 拿到了，但用它请求网盘仍然被拒。"
                         : "Cookie 拿到了，但用它请求网盘失败了：" + probeError;
                 tvHint.setText(why + "\n已读到：" + cookieNames(platform)
-                        + "\n请确认登录后页面能正常看到文件列表，再点「已完成」。");
+                        + "\n" + cookieByDomain(platform));
                 tvHint.setTextColor(Color.parseColor("#C0392B"));
                 return;
             }
@@ -380,10 +380,15 @@ public final class CloudLoginActivity extends Activity {
             String url;
             switch (p) {
                 case QUARK:
-                    url = "https://drive-pc.quark.cn/1/clouddrive/config?pr=ucpro&fr=pc";
+                    // 必须用 member，不能用 config —— config 是站点配置接口，
+                    // 不带 cookie 也返回 200，拿它做自检等于没检，
+                    // 结果是无效 cookie 被存下来、下载时才 401。
+                    url = "https://drive-pc.quark.cn/1/clouddrive/member"
+                            + "?pr=ucpro&fr=pc&fetch_subscribe=true&_ch=home";
                     break;
                 case UC:
-                    url = "https://pc-api.uc.cn/1/clouddrive/config?pr=UCBrowser&fr=pc";
+                    url = "https://pc-api.uc.cn/1/clouddrive/member"
+                            + "?pr=UCBrowser&fr=pc&fetch_subscribe=true&_ch=home";
                     break;
                 default:
                     // 123 / 光鸭走 localStorage token，这里没有通用轻量接口
@@ -407,6 +412,38 @@ public final class CloudLoginActivity extends Activity {
         } catch (Exception e) {
             return e.getMessage();
         }
+    }
+
+    /**
+     * 逐域列出读到了什么。
+     *
+     * <p>夸克的 {@code __puus} 可能只挂在某一个域上。只列总名单看不出
+     * 它是从哪来的、别的域有没有覆盖掉它。
+     */
+    private String cookieByDomain(CloudLink.Platform p) {
+        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+        StringBuilder sb = new StringBuilder();
+        for (String probe : CloudLoginTargets.cookieProbes(p)) {
+            String raw = cm.getCookie(probe);
+            String host = probe.replace("https://", "");
+            if (raw == null || raw.isEmpty()) {
+                sb.append(host).append("(空) ");
+                continue;
+            }
+            int count = 0;
+            StringBuilder names = new StringBuilder();
+            for (String pair : raw.split(";")) {
+                if (pair.indexOf('=') > 0) {
+                    if (count > 0) {
+                        names.append(",");
+                    }
+                    names.append(pair.substring(0, pair.indexOf('=')).trim());
+                    count++;
+                }
+            }
+            sb.append(host).append("[").append(names).append("] ");
+        }
+        return sb.toString();
     }
 
     /** 把各探针域上读到的 cookie 名字去重列出，用于诊断 */
