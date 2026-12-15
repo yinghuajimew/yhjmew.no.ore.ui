@@ -55,6 +55,42 @@ public final class CloudLoginActivity extends Activity {
      * <p>只对顶层文档生效：嵌套的登录 / 验证码 iframe 应沿用父页尺寸，
      * 强改会把它撑破。
      */
+    /**
+     * 把 {@code navigator.userAgentData.mobile} 改成 false。
+     *
+     * <p>现代浏览器判断设备优先看 Client Hints，而不是 UA 字符串。
+     * Android WebView 的 userAgentData 永远报告 mobile=true，
+     * 于是光鸭这类站点直接给移动版 —— 只有「下载APP」，
+     * 没有扫码、没有密码登录。
+     *
+     * <p>只改 UA 字符串不够，必须把这个对象也覆盖掉。
+     * maxTouchPoints 一并归零：桌面浏览器通常没有触摸点。
+     */
+    private static final String DESKTOP_HINTS_SCRIPT =
+            "(function(){"
+                    + "try{"
+                    + "  var fake={"
+                    + "    brands:[{brand:'Chromium',version:'131'},"
+                    + "            {brand:'Google Chrome',version:'131'},"
+                    + "            {brand:'Not_A Brand',version:'24'}],"
+                    + "    mobile:false,"
+                    + "    platform:'Windows',"
+                    + "    getHighEntropyValues:function(){"
+                    + "      return Promise.resolve({platform:'Windows',"
+                    + "        platformVersion:'10.0.0',architecture:'x86',"
+                    + "        bitness:'64',model:'',mobile:false,"
+                    + "        uaFullVersion:'131.0.0.0'});"
+                    + "    },"
+                    + "    toJSON:function(){return {brands:this.brands,mobile:false,"
+                    + "      platform:'Windows'};}"
+                    + "  };"
+                    + "  try{Object.defineProperty(navigator,'userAgentData',"
+                    + "        {get:function(){return fake;},configurable:true});}catch(e1){}"
+                    + "  try{Object.defineProperty(navigator,'maxTouchPoints',"
+                    + "        {get:function(){return 0;},configurable:true});}catch(e2){}"
+                    + "}catch(e){}"
+                    + "})();";
+
     private static final String VIEWPORT_SCRIPT =
             "(function(){"
                     + "if(window.top!==window)return;"
@@ -172,6 +208,17 @@ public final class CloudLoginActivity extends Activity {
             }
         });
 
+        // 除了 UA 字符串，还要补上 Client Hints。
+        //
+        // 光鸭（以及越来越多站点）判断设备时看的是
+        // navigator.userAgentData.mobile，而不是 UA 字符串 ——
+        // WebView 默认不带这些头，站点就按「移动端」渲染，
+        // 于是只能看到「下载APP」，登录入口根本不出现。
+        // 光鸭（以及越来越多站点）判断设备看的是
+        // navigator.userAgentData.mobile，而不是 UA 字符串。
+        // WebView 的 navigator.userAgentData 永远是移动端，站点就按
+        // 移动版渲染 —— 于是只看到「下载APP」，登录入口根本不出现。
+        //
         web.loadUrl(CloudLoginTargets.url(platform));
     }
 
@@ -245,6 +292,8 @@ public final class CloudLoginActivity extends Activity {
             @Override
             public void onPageStarted(WebView v, String url, android.graphics.Bitmap favicon) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    // 必须早于页面的 SPA 脚本判断设备，否则改晚了没用
+                    v.evaluateJavascript(DESKTOP_HINTS_SCRIPT, null);
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
             }
