@@ -101,6 +101,25 @@ public final class CredentialStore {
      * <p>这两家的登录态不在 cookie 里，用 Bearer token。单独一个命名空间
      * 存，避免和 cookie 混在一起。
      */
+    /**
+     * 光鸭的设备标识。
+     *
+     * <p>必须跨运行保持一致：账号接口会拿它和 token 里的设备绑定校验，
+     * 每次随机生成就永远对不上（实测表现为带 Authorization 仍回 207）。
+     * 第一次用的时候生成一个，之后一直用同一个。
+     */
+    public String getDeviceId() {
+        if (prefs == null) {
+            return null;
+        }
+        String id = prefs.getString("device_id", null);
+        if (id == null || id.isEmpty()) {
+            id = java.util.UUID.randomUUID().toString().replace("-", "");
+            prefs.edit().putString("device_id", id).apply();
+        }
+        return id;
+    }
+
     public String getToken(CloudLink.Platform platform) {
         if (prefs == null) {
             return null;
