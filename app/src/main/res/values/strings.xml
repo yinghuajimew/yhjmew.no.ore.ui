@@ -503,4 +503,6 @@
     <string name="btn_done">Done</string>
     <string name="err_no_mirror_hint">No mirror is available for this version yet (cloud share / relay / direct link). Try again once the upstream source adds one.</string>
     <string name="btn_delete">Delete</string>
+    <string name="title_cloud_delete">Delete download</string>
+    <string name="msg_cloud_delete_confirm">Delete %1$s? Downloaded data will be removed.</string>
 </resources>

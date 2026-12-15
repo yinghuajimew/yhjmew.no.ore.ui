@@ -540,4 +540,6 @@
     <string name="btn_done">完成</string>
     <string name="err_no_mirror_hint">這個版本在版本源裡還沒有任何可用鏡像（網盤分享 / 中轉 / 直連）。等上游補上連結後再試。</string>
     <string name="btn_delete">刪除</string>
+    <string name="title_cloud_delete">刪除下載</string>
+    <string name="msg_cloud_delete_confirm">刪除 %1$s？已下載的部分會被一併刪除。</string>
 </resources>

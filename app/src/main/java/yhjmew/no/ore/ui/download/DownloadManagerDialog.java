@@ -373,6 +373,29 @@ public final class DownloadManagerDialog {
         return box;
     }
 
+    /**
+     * 删除网盘下载：中止 + 删掉已下载的部分。
+     *
+     * <p>这是破坏性操作 —— 已经下了几百 MB 的东西说没就没，所以要确认一次。
+     */
+    private void confirmDeleteCloud(final yhjmew.no.ore.ui.cloud.CloudDownloader d) {
+        new android.app.AlertDialog.Builder(activity)
+                .setTitle(activity.getString(R.string.title_cloud_delete))
+                .setMessage(activity.getString(R.string.msg_cloud_delete_confirm, d.taskName()))
+                .setPositiveButton(activity.getString(R.string.btn_delete),
+                        (dlg, which) -> {
+                            d.cancel();
+                            // 立刻把这一行刷掉。
+                            // 之前 cancel() 之后只是 refresh()，而此时
+                            // CloudDownloader 还在跑段线程、active() 里还有它，
+                            // rebuild 又把这一行画了回来 —— 看着像没删除。
+                            yhjmew.no.ore.ui.cloud.CloudDownloader.removeFromActive(d.taskName());
+                            refresh();
+                        })
+                .setNegativeButton(activity.getString(R.string.btn_cancel), null)
+                .show();
+    }
+
     private View buildCloudRow(final yhjmew.no.ore.ui.cloud.CloudDownloader d, float dp) {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -444,16 +467,15 @@ public final class DownloadManagerDialog {
         });
         foot.addView(btnToggle);
 
-        TextView btnCancel = new TextView(activity);
-        btnCancel.setText(activity.getString(R.string.btn_cancel_download));
-        btnCancel.setTextSize(11f);
-        btnCancel.setTextColor(Color.parseColor("#C0392B"));
-        btnCancel.setPadding((int) (6 * dp), 0, 0, 0);
-        btnCancel.setOnClickListener(v -> {
-            d.cancel();
-            refresh();
-        });
-        foot.addView(btnCancel);
+        // 「删除」而不是「取消」：点了就是中止这次下载并删掉已下载的部分。
+        // 破坏性操作，给二次确认防误触。
+        TextView btnDelete = new TextView(activity);
+        btnDelete.setText(activity.getString(R.string.btn_delete));
+        btnDelete.setTextSize(11f);
+        btnDelete.setTextColor(Color.parseColor("#C0392B"));
+        btnDelete.setPadding((int) (6 * dp), 0, 0, 0);
+        btnDelete.setOnClickListener(v -> confirmDeleteCloud(d));
+        foot.addView(btnDelete);
 
         box.addView(foot);
 

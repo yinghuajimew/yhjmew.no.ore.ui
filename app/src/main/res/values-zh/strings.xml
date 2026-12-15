@@ -503,4 +503,6 @@
     <string name="btn_done">完成</string>
     <string name="err_no_mirror_hint">这个版本在版本源里还没有任何可用镜像（网盘分享 / 中转 / 直链）。等上游补上链接后再试。</string>
     <string name="btn_delete">删除</string>
+    <string name="title_cloud_delete">删除下载</string>
+    <string name="msg_cloud_delete_confirm">删除 %1$s？已下载的部分会被一并删除。</string>
 </resources>

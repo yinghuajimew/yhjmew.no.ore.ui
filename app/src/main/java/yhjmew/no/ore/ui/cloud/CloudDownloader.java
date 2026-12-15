@@ -66,6 +66,13 @@ public final class CloudDownloader {
         return ACTIVE.get(name);
     }
 
+    /** 把任务从活动表里摘掉（删除时用，让列表立刻不再显示它） */
+    public static void removeFromActive(String name) {
+        if (name != null) {
+            ACTIVE.remove(name);
+        }
+    }
+
     private String taskName;
     private volatile long lastDownloaded;
     private volatile long lastTotal;
@@ -107,9 +114,19 @@ public final class CloudDownloader {
         }
     }
 
-    /** 暂停下载：已开的连接跑完当前这一批就不再发新请求 */
+    /**
+     * 暂停下载。
+     *
+     * <p>光设一个标志没用 —— 线程此时已经进了 SegmentIo.fetch 的读循环，
+     * 而那个循环只认 cancel，不认 pause。要等整段（可能 10MB）下完才会停，
+     * 实际表现就是「点了暂停还在下」。
+     *
+     * <p>所以这里直接把在飞的连接 abort 掉，读循环立刻抛异常退出；
+     * 段线程看到 paused 就原地等着，恢复后从断点续传。
+     */
     public void pause() {
         paused = true;
+        abortAll(conns);
     }
 
     /** 继续下载：从段文件断点续传 */
@@ -187,7 +204,9 @@ public final class CloudDownloader {
         final SegmentIo.CancelCheck cancel = new SegmentIo.CancelCheck() {
             @Override
             public boolean cancelled() {
-                return stop.get();
+                // 暂停也算「该收手」—— 读循环看到它就退出当前这一段，
+                // 段线程会回到暂停等待里，恢复后从 part 文件的长度续传。
+                return stop.get() || paused || cancelled;
             }
         };
 
@@ -266,6 +285,12 @@ public final class CloudDownloader {
                                         parts[idx], starts[idx],
                                         lens[idx], done[idx], segsFinal > 1, cancel, hook,
                                         totalFinal > 0);
+                                // fetch 正常返回也未必是下完了：暂停时它会
+                                // 提前退出（段长未知那条分支直接 return）。
+                                // 这种情况回到循环顶部，等恢复后接着下。
+                                if (paused && !cancelled && !stop.get()) {
+                                    continue;
+                                }
                                 return;
                             } catch (SegmentIo.RangeUnsupported ru) {
                                 err.compareAndSet(null, ru);
@@ -278,6 +303,11 @@ public final class CloudDownloader {
                             } catch (Exception e) {
                                 if (stop.get()) {
                                     return;
+                                }
+                                // 暂停导致的连接中断不是失败：不计重试，
+                                // 回到循环顶部继续等，恢复后从断点接着下。
+                                if (paused || cancelled) {
+                                    continue;
                                 }
                                 tries++;
                                 if (tries > 3) {
