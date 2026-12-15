@@ -1905,7 +1905,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void printLog(String msg) {
+    public void printLog(String msg) {
         String time = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
         String logLine = "[" + time + "] " + msg + "\n";
         binding.tvLogOutput.append(logLine);

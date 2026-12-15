@@ -85,6 +85,31 @@ public final class VersionPickerDialog {
         this.listener = listener;
     }
 
+    /**
+     * 往主界面日志框打一行。
+     *
+     * <p>卡顿这类问题光看现象猜不准 —— 到底是网络、JSON 解析还是磁盘 IO，
+     * 打完日志一眼就能看出是哪一段慢。
+     */
+    private void log(String msg) {
+        if (activity instanceof MainActivity) {
+            ((MainActivity) activity).printLog(msg);
+        }
+    }
+
+    /** 上一次打日志的时间点，用来算耗时 */
+    private long tMark;
+
+    private void mark() {
+        tMark = System.currentTimeMillis();
+    }
+
+    private void lap(String label) {
+        long now = System.currentTimeMillis();
+        log(label + " 耗时 " + (now - tMark) + "ms");
+        tMark = now;
+    }
+
     public void show() {
         float dp = activity.getResources().getDisplayMetrics().density;
         int pad = (int) (16 * dp);
@@ -223,9 +248,12 @@ public final class VersionPickerDialog {
      * 所以搜不到时至少保住最新那一条，不能什么都不显示。
      */
     private void loadLatest() {
+        mark();
+        log("版本列表：开始加载");
         // 有缓存就直接画，不发请求。
         // 用户点「下载游戏」通常只是想选个版本，没必要每次都等几秒。
         if (cachedEntries != null && !cachedEntries.isEmpty()) {
+            log("版本列表：命中缓存（" + cachedEntries.size() + " 个版本）");
             render(cachedEntries, cachedTitle == null ? "" : cachedTitle);
             setLoading(false, "");
             return;
@@ -234,6 +262,7 @@ public final class VersionPickerDialog {
         VersionRepo.latestOfficial(new VersionRepo.Callback() {
             @Override
             public void onResult(final List<VersionRepo.Entry> latest, String error) {
+                lap("latestOfficial 返回（网络）");
                 if (error != null || latest.isEmpty()) {
                     setLoading(false, "");
                     renderEmpty(activity.getString(R.string.msg_search_hint));
@@ -249,6 +278,7 @@ public final class VersionPickerDialog {
                 VersionRepo.searchOfficial(major, true, new VersionRepo.Callback() {
                     @Override
                     public void onResult(List<VersionRepo.Entry> list, String err2) {
+                        lap("searchOfficial 返回（网络）");
                         setLoading(false, "");
 
                         if (list == null || list.isEmpty()) {
@@ -386,8 +416,15 @@ public final class VersionPickerDialog {
 
         @Override
         public View getView(int position, View convertView, ViewGroup parent) {
+            long t0 = System.currentTimeMillis();
             float dp = activity.getResources().getDisplayMetrics().density;
-            return buildRow(items.get(position), dp);
+            View v = buildRow(items.get(position), dp);
+            long cost = System.currentTimeMillis() - t0;
+            // 只报慢的。一行正常应该 < 10ms，超过 50ms 说明有问题
+            if (cost > 50) {
+                log("版本列表：第 " + position + " 行构建耗时 " + cost + "ms");
+            }
+            return v;
         }
     }
 
@@ -411,35 +448,54 @@ public final class VersionPickerDialog {
             cachedEntries = new ArrayList<VersionRepo.Entry>(entries);
             cachedTitle = title;
         }
-        // 先把磁盘状态算好，别让 buildRow 逐行去 stat。
+        // 先把列表画出来（此时磁盘状态还是空的，显示成「未下载」），
+        // 再在后台线程扫目录、回填状态。
         //
-        // 原来每行都会调 isDownloaded() + downloadedBytes()，后者内部对
-        // 每个版本循环检查 MAX_SEGMENTS（64）个 .part 文件 ——
-        // 25 行就是 1600 次磁盘 stat，还全在主线程上。
-        // 这是「打开就卡、滑动也卡」的真正原因。
-        java.util.List<String> versions = new ArrayList<String>();
-        for (VersionRepo.Entry e : entries) {
-            versions.add(e.versionAll);
-        }
-        final java.util.Map<String, Long> onDisk =
-                GameDownloader.downloadedBytesBatch(activity, versions);
-
+        // 之前是在主线程上先把磁盘状态算完才刷界面 —— 目录里文件多时
+        // 这一步就是几秒甚至更久，期间界面完全没反应，系统直接报 ANR。
+        final List<VersionRepo.Entry> snapshot = new ArrayList<VersionRepo.Entry>(entries);
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 items.clear();
-                items.addAll(entries);
+                items.addAll(snapshot);
                 diskSizes.clear();
-                diskSizes.putAll(onDisk);
+                mirrorCache.clear();
                 if (adapter != null) {
                     adapter.notifyDataSetChanged();
                 }
-                tvStatus.setText(title + "  (" + entries.size() + ")");
+                tvStatus.setText(title + "  (" + snapshot.size() + ")");
                 if (listView != null) {
                     listView.setSelection(0);
                 }
+                log("版本列表：已交给 ListView（" + snapshot.size() + " 行，磁盘状态稍后回填）");
             }
         });
+
+        // 磁盘扫描放后台
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                java.util.List<String> versions = new ArrayList<String>();
+                for (VersionRepo.Entry e : snapshot) {
+                    versions.add(e.versionAll);
+                }
+                long scanStart = System.currentTimeMillis();
+                final java.util.Map<String, Long> onDisk =
+                        GameDownloader.downloadedBytesBatch(activity, versions);
+                log("版本列表：扫描磁盘耗时 "
+                        + (System.currentTimeMillis() - scanStart) + "ms");
+                activity.runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        diskSizes.putAll(onDisk);
+                        if (adapter != null) {
+                            adapter.notifyDataSetChanged();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     /**
@@ -560,7 +616,27 @@ public final class VersionPickerDialog {
      * <p>用短名（夸克 / UC / 光鸭 / 123），不用「夸克网盘」这种全称 ——
      * 第二行本来就不宽，四个镜像全称会挤到换行。
      */
+    /**
+     * 版本 → 镜像短名（「123 / 夸克 / 中转」）。
+     *
+     * <p>每行都会调它，而 ListView 滚动时 getView 会被反复触发 ——
+     * 每次都重新跑 MirrorLink.of()（解析 5 组 JSON、4 次正则匹配）
+     * 纯属浪费。按 versionAll 缓存，算一次就够。
+     */
+    private final java.util.Map<String, String> mirrorCache =
+            new java.util.HashMap<String, String>();
+
     private String mirrorNames(VersionRepo.Entry e) {
+        String hit = mirrorCache.get(e.versionAll);
+        if (hit != null) {
+            return hit;
+        }
+        String computed = computeMirrorNames(e);
+        mirrorCache.put(e.versionAll, computed);
+        return computed;
+    }
+
+    private String computeMirrorNames(VersionRepo.Entry e) {
         java.util.List<MirrorLink> mirrors = MirrorLink.of(e);
         if (mirrors.isEmpty()) {
             return "";
