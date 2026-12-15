@@ -66,6 +66,34 @@ public final class CloudLoginActivity extends Activity {
      * <p>只改 UA 字符串不够，必须把这个对象也覆盖掉。
      * maxTouchPoints 一并归零：桌面浏览器通常没有触摸点。
      */
+    /** 从页面抓到、存在原生侧、不受导航影响的凭据 */
+    private volatile String hookedToken;
+
+    /**
+     * 页面里的 hook 抓到 token 后直接调进来。
+     *
+     * <p>为什么要有这一层：光鸭的登录过程中页面会跳转
+     * （www -> account -> www），而 {@code window.__oreuiTokens}
+     * 是挂在 window 上的，一跳转就没了。之前只在点「已完成」时去读
+     * window，读到的一直是空的。
+     *
+     * <p>现在 hook 一抓到就立刻扔进原生字段，跳转多少次都不丢。
+     */
+    private final class TokenSink {
+        @android.webkit.JavascriptInterface
+        public void put(String json) {
+            if (json == null || json.isEmpty() || "{}".equals(json)) {
+                return;
+            }
+            hookedToken = json;
+        }
+
+        @android.webkit.JavascriptInterface
+        public void note(String what) {
+            android.util.Log.i("CloudLogin", "hook: " + what);
+        }
+    }
+
     /**
      * 截获登录接口返回的 token。
      *
@@ -82,7 +110,7 @@ public final class CloudLoginActivity extends Activity {
      * 服务端返回的原始值。
      */
     private static final String TOKEN_HOOK_SCRIPT =
-            "(function(){if(window.__oreuiTokenHook)return;window.__oreuiTokenHook=true;window.__oreuiTokens=window.__oreuiTokens||{};function grab(text){  if(!text||text.length<20||text.length>200000)return;  if(text.indexOf(\"oken\")<0)return;  var o;try{o=JSON.parse(text);}catch(e){return;}  var walk=function(v){    if(!v||typeof v!==\"object\")return;    for(var k in v){      if(!Object.prototype.hasOwnProperty.call(v,k))continue;      var val=v[k];      if(typeof val===\"string\"&&val.length>=16&&         /(access|refresh|token|session|auth)/i.test(k)){        window.__oreuiTokens[k]=val;      }else if(val&&typeof val===\"object\"){walk(val);}    }  };  walk(o);}try{  var of=window.fetch;  if(of){window.fetch=function(){    var args=arguments;    return of.apply(this,args).then(function(r){      try{var c=r.clone();c.text().then(grab);}catch(e){}      return r;    });  };}}catch(e){}try{  var op=XMLHttpRequest.prototype.open;  var os=XMLHttpRequest.prototype.send;  XMLHttpRequest.prototype.open=function(){    this.__oreuiUrl=arguments[1]||\"\";return op.apply(this,arguments);  };  XMLHttpRequest.prototype.send=function(){    var x=this;    x.addEventListener(\"load\",function(){      try{if(x.responseType===\"\"||x.responseType===\"text\"){grab(x.responseText);}}catch(e){}    });    return os.apply(this,arguments);  };}catch(e){}})();";
+            "(function(){if(window.__oreuiTokenHook)return;window.__oreuiTokenHook=true;window.__oreuiTokens=window.__oreuiTokens||{};function grab(text){  if(!text||text.length<20||text.length>200000)return;  if(text.indexOf(\"oken\")<0)return;  var o;try{o=JSON.parse(text);}catch(e){return;}  var walk=function(v){    if(!v||typeof v!==\"object\")return;    for(var k in v){      if(!Object.prototype.hasOwnProperty.call(v,k))continue;      var val=v[k];      if(typeof val===\"string\"&&val.length>=16&&         /(access|refresh|token|session|auth)/i.test(k)){        window.__oreuiTokens[k]=val;      }else if(val&&typeof val===\"object\"){walk(val);}    }  };  walk(o);  try{if(window.OreUICapture&&window.OreUICapture.put){window.OreUICapture.put(JSON.stringify(window.__oreuiTokens||{}));}}catch(e){}}try{  var of=window.fetch;  if(of){window.fetch=function(){    var args=arguments;    return of.apply(this,args).then(function(r){      try{var c=r.clone();c.text().then(grab);}catch(e){}      return r;    });  };}}catch(e){}try{  var op=XMLHttpRequest.prototype.open;  var os=XMLHttpRequest.prototype.send;  XMLHttpRequest.prototype.open=function(){    this.__oreuiUrl=arguments[1]||\"\";return op.apply(this,arguments);  };  XMLHttpRequest.prototype.send=function(){    var x=this;    x.addEventListener(\"load\",function(){      try{if(x.responseType===\"\"||x.responseType===\"text\"){grab(x.responseText);}}catch(e){}    });    return os.apply(this,arguments);  };}catch(e){}})();";
 
     private static final String DESKTOP_HINTS_SCRIPT =
             "(function(){"
@@ -259,6 +287,13 @@ public final class CloudLoginActivity extends Activity {
     private void configureWebView() {
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
+        // hook 抓到 token 后直接回传原生侧。页面跳转不会丢。
+        // 只暴露两个写入方法，没有任何读取 API 暴露给页面脚本。
+        try {
+            web.addJavascriptInterface(new TokenSink(), "OreUICapture");
+        } catch (Exception e) {
+            android.util.Log.w("CloudLogin", "addJavascriptInterface failed", e);
+        }
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
@@ -451,7 +486,10 @@ public final class CloudLoginActivity extends Activity {
                     ? "\nlocalStorage：" + listLocalStorageKeys()
                     : "";
             tvHint.setText("没检测到有效的登录状态。" + missing + why + ls
-                    + "\ncookie 明细：" + cookieDetail(platform));
+                    + "\ncookie 明细：" + cookieDetail(platform)
+                    + "\nhook：" + (hookedToken == null
+                        ? "没抓到任何 token"
+                        : hookedToken));
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
@@ -783,6 +821,11 @@ public final class CloudLoginActivity extends Activity {
      * 由 Provider 自己挑字段。
      */
     private String collectHookedToken() {
+        // 优先用原生侧存下来的 —— 页面跳转不会丢
+        String native_ = hookedToken;
+        if (native_ != null && !native_.isEmpty() && !"{}".equals(native_)) {
+            return native_;
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
             return null;
         }
