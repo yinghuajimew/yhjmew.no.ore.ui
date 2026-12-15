@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    主题色。
+
+    这套东西之前是硬编码在布局和 drawable 里的（#000000 文字、#FFFFFF 底），
+    所以深色模式下会出现「背景黑了、按钮还是白底黑字」的割裂感。
+
+    现在统一走这里：values/ 给浅色，values-night/ 给深色，
+    系统或用户切到深色时自动换一套。
+-->
+<resources>
+    <!-- 主按钮/输入框的填充色 -->
+    <color name="surface">#FFFFFFFF</color>
+    <!-- 主按钮/输入框的边框 -->
+    <color name="outline">#FF000000</color>
+    <!-- 主文字色（按钮上的字、日志文字） -->
+    <color name="on_surface">#FF000000</color>
+    <!-- 次要文字（提示、说明） -->
+    <color name="text_secondary">#FF888888</color>
+    <!-- 分隔线 -->
+    <color name="divider">#FFCCCCCC</color>
+    <!-- 选中态的高亮（预设档位里被选中的那个） -->
+    <color name="selected_bg">#FF000000</color>
+    <color name="selected_text">#FFFFFFFF</color>
+    <!-- 日志框底 -->
+    <color name="log_bg">#FFFFFFFF</color>
+</resources>

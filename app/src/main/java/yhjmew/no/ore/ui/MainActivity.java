@@ -902,7 +902,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvTitle = new android.widget.TextView(this);
         tvTitle.setText(title);
         tvTitle.setTextSize(16f);
-        tvTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         tvTitle.setPadding(0, (int) (10 * density), 0, (int) (4 * density));
         container.addView(tvTitle);
@@ -910,7 +910,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvHint = new android.widget.TextView(this);
         tvHint.setText(hint);
         tvHint.setTextSize(11f);
-        tvHint.setTextColor(android.graphics.Color.parseColor("#888888"));
+        tvHint.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_secondary));
         tvHint.setPadding(0, 0, 0, (int) (8 * density));
         container.addView(tvHint);
 
@@ -932,7 +932,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvSignTitle = new android.widget.TextView(this);
         tvSignTitle.setText(getString(R.string.title_signature_file_selection));
         tvSignTitle.setTextSize(16f);
-        tvSignTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvSignTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvSignTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         tvSignTitle.setPadding(0, 0, 0, (int) (8 * density));
         container.addView(tvSignTitle);
@@ -984,11 +984,11 @@ public class MainActivity extends AppCompatActivity {
             if (active && has) {
                 // 当前生效：黑底白字，和线程预设的选中态一致
                 tvCustomSign.setBackgroundColor(
-                        android.graphics.Color.parseColor("#000000"));
+                        androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
                 tvCustomSign.setTextColor(android.graphics.Color.WHITE);
             } else {
                 tvCustomSign.setBackgroundResource(R.drawable.bg_black_border);
-                tvCustomSign.setTextColor(android.graphics.Color.parseColor("#000000"));
+                tvCustomSign.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
             }
         };
 
@@ -1036,14 +1036,14 @@ public class MainActivity extends AppCompatActivity {
         dp.topMargin = (int) (8 * density);
         dp.bottomMargin = (int) (14 * density);
         divider.setLayoutParams(dp);
-        divider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+        divider.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.divider));
         container.addView(divider);
 
         // ---------- SO ----------
         android.widget.TextView tvSoTitle = new android.widget.TextView(this);
         tvSoTitle.setText(getString(R.string.title_so_selection));
         tvSoTitle.setTextSize(16f);
-        tvSoTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvSoTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvSoTitle.setTypeface(null, android.graphics.Typeface.BOLD);
         tvSoTitle.setPadding(0, 0, 0, (int) (8 * density));
         container.addView(tvSoTitle);
@@ -1070,7 +1070,7 @@ public class MainActivity extends AppCompatActivity {
         tdp.topMargin = (int) (8 * density);
         tdp.bottomMargin = (int) (14 * density);
         threadsDivider.setLayoutParams(tdp);
-        threadsDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+        threadsDivider.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.divider));
         container.addView(threadsDivider);
 
         // ---------- 下载并发 ----------
@@ -1121,13 +1121,13 @@ public class MainActivity extends AppCompatActivity {
             ldp.topMargin = (int) (12 * density);
             ldp.bottomMargin = (int) (8 * density);
             loginDivider.setLayoutParams(ldp);
-            loginDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+            loginDivider.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.divider));
             container.addView(loginDivider);
 
             android.widget.TextView tvLoginTitle = new android.widget.TextView(this);
             tvLoginTitle.setText(getString(R.string.title_cloud_accounts));
             tvLoginTitle.setTextSize(16f);
-            tvLoginTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+            tvLoginTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
             tvLoginTitle.setTypeface(null, android.graphics.Typeface.BOLD);
             tvLoginTitle.setPadding(0, 0, 0, (int) (4 * density));
             container.addView(tvLoginTitle);
@@ -1135,7 +1135,7 @@ public class MainActivity extends AppCompatActivity {
             android.widget.TextView tvLoginHint = new android.widget.TextView(this);
             tvLoginHint.setText(getString(R.string.msg_cloud_accounts_hint));
             tvLoginHint.setTextSize(11f);
-            tvLoginHint.setTextColor(android.graphics.Color.parseColor("#888888"));
+            tvLoginHint.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.text_secondary));
             tvLoginHint.setPadding(0, 0, 0, (int) (8 * density));
             container.addView(tvLoginHint);
 
@@ -1186,7 +1186,7 @@ public class MainActivity extends AppCompatActivity {
         ddp.topMargin = (int) (8 * density);
         ddp.bottomMargin = (int) (6 * density);
         discDivider.setLayoutParams(ddp);
-        discDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+        discDivider.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.divider));
         container.addView(discDivider);
 
         // ---------- 外观 ----------
@@ -1614,7 +1614,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvTitle = new android.widget.TextView(this);
         tvTitle.setText(title);
         tvTitle.setTextSize(15f);
-        tvTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvTitle.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
                 0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tvTitle);
@@ -1649,7 +1649,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvTitle = new android.widget.TextView(this);
         tvTitle.setText(title);
         tvTitle.setTextSize(15f);
-        tvTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvTitle.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
                 0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.addView(tvTitle);
@@ -1731,7 +1731,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvTitle = new android.widget.TextView(this);
         tvTitle.setText(getString(R.string.title_language));
         tvTitle.setTextSize(15f);
-        tvTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvTitle.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
                 0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         header.addView(tvTitle);
@@ -1776,7 +1776,7 @@ public class MainActivity extends AppCompatActivity {
             row.setTextSize(14f);
             int rp = (int) (8 * density);
             row.setPadding((int) (12 * density), rp, rp, rp);
-            row.setTextColor(android.graphics.Color.parseColor("#000000"));
+            row.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
             row.setBackgroundColor(mode == current
                     ? android.graphics.Color.parseColor("#F0F0F0")
                     : android.graphics.Color.TRANSPARENT);
@@ -1831,7 +1831,7 @@ public class MainActivity extends AppCompatActivity {
         // 主要内容
         android.widget.TextView messageView = new android.widget.TextView(this);
         messageView.setTextSize(15f);
-        messageView.setTextColor(android.graphics.Color.parseColor("#000000"));
+        messageView.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         messageView.setTextIsSelectable(true);
 
         String htmlContent = getString(R.string.msg_about_title) +
@@ -1858,7 +1858,7 @@ public class MainActivity extends AppCompatActivity {
                 android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
                 2
         ));
-        divider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+        divider.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, R.color.divider));
         android.widget.LinearLayout.LayoutParams dividerParams =
                 (android.widget.LinearLayout.LayoutParams) divider.getLayoutParams();
         dividerParams.topMargin = (int) (15 * getResources().getDisplayMetrics().density);
@@ -2103,7 +2103,7 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView tvVersion = new android.widget.TextView(this);
         tvVersion.setText(getString(R.string.title_new_version_found) + newVersion);
         tvVersion.setTextSize(16f);
-        tvVersion.setTextColor(android.graphics.Color.parseColor("#000000"));
+        tvVersion.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
         tvVersion.setPadding(0, 0, 0, 15);
         container.addView(tvVersion);
 

@@ -45,6 +45,7 @@ public final class ThreadPicker {
 
     public ThreadPicker(Context ctx, LinearLayout container,
                         int[] presets, int min, int max, int current, OnPick onPick) {
+        this.ctxRef = ctx;
         this.presets = presets;
         this.min = min;
         this.max = max;
@@ -162,26 +163,32 @@ public final class ThreadPicker {
     }
 
     private void refresh(int selected) {
-        int black = android.graphics.Color.parseColor("#000000");
+        Context ctx = ctxRef;
+        // 颜色全部走资源：浅色下是黑底白字，深色下自动反过来
+        // （values-night 里 selected_bg 是浅色、selected_text 是深色）。
+        int selBg = androidx.core.content.ContextCompat.getColor(ctx, R.color.selected_bg);
+        int selText = androidx.core.content.ContextCompat.getColor(ctx, R.color.selected_text);
+        int text = androidx.core.content.ContextCompat.getColor(ctx, R.color.on_surface);
+
         for (int i = 0; i < presetViews.size() && i < presets.length; i++) {
             TextView v = presetViews.get(i);
             boolean on = presets[i] == selected;
             if (on) {
-                // 选中态：黑底白字，一眼看出当前用哪档
-                v.setBackgroundColor(black);
-                v.setTextColor(android.graphics.Color.WHITE);
+                // 选中态：一眼看出当前用哪档
+                v.setBackgroundColor(selBg);
+                v.setTextColor(selText);
             } else {
                 v.setBackgroundResource(R.drawable.bg_black_border);
-                v.setTextColor(black);
+                v.setTextColor(text);
             }
         }
         boolean onCustom = selected < 0;
         if (onCustom) {
-            btnCustom.setBackgroundColor(black);
-            btnCustom.setTextColor(android.graphics.Color.WHITE);
+            btnCustom.setBackgroundColor(selBg);
+            btnCustom.setTextColor(selText);
         } else {
             btnCustom.setBackgroundResource(R.drawable.bg_black_border);
-            btnCustom.setTextColor(black);
+            btnCustom.setTextColor(text);
         }
     }
 
@@ -192,7 +199,7 @@ public final class ThreadPicker {
         btn.setGravity(Gravity.CENTER);
         btn.setPadding(0, (int) (7 * density), 0, (int) (7 * density));
         btn.setBackgroundResource(R.drawable.bg_black_border);
-        btn.setTextColor(android.graphics.Color.parseColor("#000000"));
+        btn.setTextColor(androidx.core.content.ContextCompat.getColor(ctx, R.color.on_surface));
         return btn;
     }
 }
