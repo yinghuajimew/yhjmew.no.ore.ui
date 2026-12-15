@@ -573,8 +573,14 @@ public final class VersionPickerDialog {
 
         boolean running = GameDownloader.isRunning(e.versionAll);
         GameDownloader.Task task = GameDownloader.taskOf(e.versionAll);
-        boolean downloaded = GameDownloader.isDownloaded(activity, e.versionAll);
-        long partial = GameDownloader.downloadedBytes(activity, e.versionAll);
+        // 磁盘状态在 render() 时算好，这里只查表。
+        // downloadedBytesBatch 返回的是「成品 + 各分段」的总字节：
+        // 成品存在时就是成品大小，只有分段时是已下的部分。
+        Long cachedSize = diskSizes.get(e.versionAll);
+        long onDisk = cachedSize == null ? 0L : cachedSize.longValue();
+        boolean downloaded = onDisk > 0
+                && GameDownloader.targetFile(activity, e.versionAll).isFile();
+        long partial = downloaded ? 0 : onDisk;
 
         TextView tvState = new TextView(activity);
         tvState.setTextSize(11f);

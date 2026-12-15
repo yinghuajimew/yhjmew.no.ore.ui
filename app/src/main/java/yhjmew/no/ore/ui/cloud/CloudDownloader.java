@@ -238,6 +238,14 @@ public final class CloudDownloader {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
+                    // 降到后台优先级。
+                    //
+                    // 分片数可以开到上千，每个分片一条线程。它们全是
+                    // 纯 IO + 少量 CPU，默认优先级会和 UI 线程抢时间片 ——
+                    // 界面就出现「点了没反应，五六秒后才动」。
+                    // THREAD_PRIORITY_BACKGROUND 让调度器优先照顾 UI 线程。
+                    android.os.Process.setThreadPriority(
+                            android.os.Process.THREAD_PRIORITY_BACKGROUND);
                     try {
                         int tries = 0;
                         while (!stop.get() && !cancelled) {
@@ -288,7 +296,7 @@ public final class CloudDownloader {
                         latch.countDown();
                     }
                 }
-            }, "cloud-seg-" + i).start();
+            }, "cloud-seg-" + i, 256 * 1024).start();
         }
 
         long lastTick = 0;
