@@ -235,7 +235,7 @@ public final class CloudDownloader {
 
         for (int i = 0; i < segs; i++) {
             final int idx = i;
-            new Thread(new Runnable() {
+            new Thread(null, new Runnable() {
                 @Override
                 public void run() {
                     // 降到后台优先级。
