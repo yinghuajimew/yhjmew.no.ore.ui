@@ -94,6 +94,11 @@ public final class CloudDownloader {
         return finished;
     }
 
+    /** 在飞的连接，pause() 要能掐断它们 */
+    private final List<java.net.HttpURLConnection> conns =
+            java.util.Collections.synchronizedList(
+                    new ArrayList<java.net.HttpURLConnection>());
+
     private final Context context;
     private final Callback callback;
 
@@ -183,9 +188,7 @@ public final class CloudDownloader {
         final AtomicBoolean stop = new AtomicBoolean(false);
         final AtomicReference<Exception> err = new AtomicReference<Exception>();
         final AtomicReference<Long> discovered = new AtomicReference<Long>();
-        final List<java.net.HttpURLConnection> conns =
-                java.util.Collections.synchronizedList(
-                        new ArrayList<java.net.HttpURLConnection>());
+
 
         SegmentIo.ConnHook hook = new SegmentIo.ConnHook() {
             @Override
