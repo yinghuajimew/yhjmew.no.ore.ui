@@ -63,6 +63,8 @@ final class CloudLoginTargets {
             case PAN123:
                 return desktop + "Chrome/127.0.0.0 Safari/537.36";
             case GUANGYA:
+                // 光鸭的前端会同时看 UA 和视口宽度。UA 保持标准桌面串；
+                // 视口宽度靠 VIEWPORT_SCRIPT 覆盖（见 CloudLoginActivity）。
                 return desktop + "Chrome/131.0.0.0 Safari/537.36";
             default:
                 return desktop + "Chrome/130.0.0.0 Safari/537.36";

@@ -254,6 +254,23 @@ public final class CloudLoginActivity extends Activity {
                 bar.setVisibility(View.GONE);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
+                    // 打一次实际 UA 和视口宽度。排查「明明设了桌面 UA
+                    // 却还是移动版」时，能立刻看出是哪一层没生效。
+                    v.evaluateJavascript(
+                            "(function(){return 'ua='+navigator.userAgent"
+                                    + "+' w='+window.innerWidth"
+                                    + "+' dpr='+window.devicePixelRatio;})()", value -> {
+                                android.util.Log.i("CloudLogin", "page: " + value);
+                                // 也显示在底部提示条上：用户没法看 logcat，
+                                // 但截图能看到，排查时省一轮往返
+                                  // 只在光鸭上显示：它的移动 / 桌面两套页面差别
+                                  // 太大，排查「进了营销页」时需要知道实际
+                                  // UA 和视口宽度
+                                  if (tvHint != null && value != null
+                                          && platform == CloudLink.Platform.GUANGYA) {
+                                      tvHint.setText("页面环境：" + value);
+                                  }
+                            });
                 }
             }
 
@@ -306,6 +323,11 @@ public final class CloudLoginActivity extends Activity {
                 }
                 WebView popup = new WebView(view.getContext());
                 popup.getSettings().setJavaScriptEnabled(true);
+                // popup 必须沿用同一个桌面 UA —— 默认构造的 WebView 是
+                // 系统默认（移动端）UA，光鸭一看到移动 UA 就渲染成
+                // 「下载APP」的营销页，登录框根本不出来
+                popup.getSettings().setUserAgentString(
+                        CloudLoginTargets.userAgent(platform));
                 popup.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, String url) {
