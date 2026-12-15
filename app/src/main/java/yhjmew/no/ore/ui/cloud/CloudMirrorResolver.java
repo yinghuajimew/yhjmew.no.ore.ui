@@ -42,7 +42,10 @@ public final class CloudMirrorResolver {
             case UC:
                 return new UcProvider(store);
             case PAN123:
-                return new Pan123Provider(store);
+                // 123 网盘已下线：它下载别人分享的文件要收费，这个不接受。
+                // 链接解析照旧保留（版本源里还有 123 的地址），
+                // 但不再提供可用的下载实现 —— 上层会提示「暂不支持」。
+                return null;
             case GUANGYA:
                 return new GuangyaProvider(store);
             default:

@@ -675,7 +675,8 @@ public final class VersionPickerDialog {
                                 names.add("UC");
                                 break;
                             case PAN123:
-                                names.add("123");
+                                // 123 网盘已下线（下载他人文件要收费），
+                                // 不再出现在可下载来源里
                                 break;
                             case GUANGYA:
                                 names.add("光鸭");

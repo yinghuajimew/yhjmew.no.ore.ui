@@ -119,6 +119,12 @@ public final class MirrorLink {
 
             CloudLink cloud = CloudLink.parse(url);
             if (cloud != null) {
+                // 123 网盘已不支持：它下载别人分享的文件要收费。
+                // 版本源里仍然有 123 的地址，这里直接跳过 ——
+                // 否则用户会看到一个点进去必然失败、还要求登录的来源。
+                if (cloud.platform == CloudLink.Platform.PAN123) {
+                    continue;
+                }
                 out.add(new MirrorLink(Kind.CLOUD, url, name, cloud));
                 continue;
             }

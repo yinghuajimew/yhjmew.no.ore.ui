@@ -189,7 +189,14 @@ public final class CloudLoginActivity extends Activity {
 
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
-        ws.setBuiltInZoomControls(false);
+
+        // 必须允许缩放：登录页是按桌面 UA + width=1280 渲染的，整个页面
+        // 被压进手机屏幕，扫码框和输入框都小得点不中。
+        // setBuiltInZoomControls(false) 会连双指缩放一起关掉 ——
+        // 它关的是「缩放能力」，不只是那个 +- 按钮。
+        ws.setSupportZoom(true);
+        ws.setBuiltInZoomControls(true);
+        // 只保留双指缩放，不要屏幕上那个丑 +- 控件
         ws.setDisplayZoomControls(false);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -317,9 +324,6 @@ public final class CloudLoginActivity extends Activity {
             case UC:
                 return "需要 Cookie 里同时有 __pus 和 __puus。请在页面上完成登录，"
                         + "看到文件列表后再点「已完成」。";
-            case PAN123:
-                return "需要 localStorage 里的 authorToken。请在 yun.123pan.cn 上"
-                        + "完成登录（右上角「登录」），成功后再点「已完成」。";
             case GUANGYA:
                 return "需要 localStorage 里的登录凭据。请在 #/oauth/login 页面上"
                         + "完成登录后再点「已完成」。";
@@ -339,7 +343,6 @@ public final class CloudLoginActivity extends Activity {
             case QUARK:
             case UC:
                 return hasCookie(cookie, "__pus") && hasCookie(cookie, "__puus");
-            case PAN123:
             case GUANGYA:
                 return token != null && !token.isEmpty();
             default:

@@ -16,10 +16,17 @@ import java.util.regex.Pattern;
  */
 public final class CloudLink {
 
-    /** 支持的三家 */
+    /**
+     * 平台枚举。
+     *
+     * <p>{@link #PAN123} 保留是有意的：版本源的 link 里仍然混着 123 的分享
+     * 地址，解析时必须能认出来（认出来之后直接跳过，不让它成为一个
+     * 点了必然失败的下载来源）。它已经不在登录列表和下载来源里了。
+     */
     public enum Platform {
         QUARK("夸克网盘"),
         UC("UC 网盘"),
+        /** 已下线：下载他人分享的文件要收费 */
         PAN123("123 网盘"),
         GUANGYA("光鸭云盘");
 
