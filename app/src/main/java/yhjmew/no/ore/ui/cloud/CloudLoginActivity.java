@@ -626,6 +626,46 @@ public final class CloudLoginActivity extends Activity {
     }
 
     /** 取目标域的 cookie，按名字去重后拼成一个 Cookie 头 */
+    /**
+     * 列出所有 cookie 的名字和值长度，按域名分组。
+     *
+     * <p>登录 token 通常是个长字符串，而指纹 / 缓存类 cookie 都很短。
+     * 光看名字猜不出哪个是 token 时，值长度是最快的筛选依据。
+     */
+    private String cookieDetail(CloudLink.Platform p) {
+        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+        StringBuilder sb = new StringBuilder();
+        for (String probe : CloudLoginTargets.cookieProbes(p)) {
+            String raw;
+            try {
+                raw = cm.getCookie(probe);
+            } catch (Exception e) {
+                continue;
+            }
+            if (raw == null || raw.isEmpty()) {
+                continue;
+            }
+            String host = probe.replace("https://", "");
+            sb.append("\n[").append(host).append("] ");
+            boolean first = true;
+            for (String pair : raw.split(";")) {
+                String t = pair.trim();
+                int eq = t.indexOf('=');
+                if (eq <= 0) {
+                    continue;
+                }
+                String n = t.substring(0, eq).trim();
+                int vlen = t.length() - eq - 1;
+                if (!first) {
+                    sb.append(", ");
+                }
+                sb.append(n).append("(").append(vlen).append(")");
+                first = false;
+            }
+        }
+        return sb.toString();
+    }
+
     private String collectCookie(CloudLink.Platform p) {
         CookieManager cm = CookieManager.getInstance();
         StringBuilder sb = new StringBuilder();
