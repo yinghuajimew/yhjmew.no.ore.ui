@@ -165,13 +165,12 @@ public final class AppLocale {
         if (context == null) {
             return true;
         }
-        // 以已经生效的资源配置为准：apply() 改的正是它。
-        // Configuration#getLocale() 是 API 24 才有，低版本读 locale 字段
-        // （那一版就是单一 locale，语义相同）。
-        Configuration cfg = context.getResources().getConfiguration();
-        Locale l = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N
-                ? cfg.getLocale()
-                : cfg.locale;
+        // 直接看 Locale.getDefault()：apply() 里就是先 setDefault 再
+        // updateConfiguration，所以它和实际生效的语言一致。
+        //
+        // 不用 Configuration#getLocale() —— 那是 API 24 才有的；
+        // 也不读 cfg.locale 字段 —— 从 API 24 起被标记为隐藏。
+        Locale l = Locale.getDefault();
         return l != null && "zh".equals(l.getLanguage());
     }
 
