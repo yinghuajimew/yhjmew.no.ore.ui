@@ -46,6 +46,30 @@ public final class GuangyaProvider implements CloudProvider {
         this.credentials = credentials;
     }
 
+    /**
+     * 账号接口要的那套 X-* 设备头。
+     *
+     * <p>匿名接口只认 {@code did}/{@code dt}，但一旦带上账号
+     * Authorization，光鸭还会校验这几个字段。少了就当成无效 token。
+     *
+     * <p>{@code X-Device-Sign} 看着是签名，但文析那边是**伪造**的：
+     * {@code wdi10.<32位hex>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx}。
+     * 服务端并不验签，只要求格式对得上。这里照同样格式生成。
+     */
+    private void putAccountHeaders(Map<String, String> h) {
+        h.put("X-Client-Id", "aMe-8VSlkrbQXpUR");
+        h.put("X-Client-Version", "0.0.1");
+        h.put("X-Device-Id", deviceId);
+        h.put("X-Device-Model", "chrome%2F131.0.0.0");
+        h.put("X-Device-Name", "PC-Chrome");
+        h.put("X-Device-Sign", "wdi10." + deviceId
+                + "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
+        h.put("X-Os-Version", "Win32");
+        h.put("X-Platform-Version", "1");
+        h.put("X-Protocol-Version", "301");
+        h.put("X-Sdk-Version", "9.1.3");
+    }
+
     private String cookie() {
         return credentials == null ? null : credentials.get(CloudLink.Platform.GUANGYA);
     }
@@ -192,6 +216,7 @@ public final class GuangyaProvider implements CloudProvider {
                 ? null : credentials.getToken(CloudLink.Platform.GUANGYA);
         if (accountAuth != null && !accountAuth.isEmpty()) {
             h.put("Authorization", accountAuth);
+            putAccountHeaders(h);
         } else {
             String ck = cookie();
             if (ck != null && !ck.isEmpty()) {
