@@ -179,9 +179,24 @@ public final class GuangyaProvider implements CloudProvider {
         }
 
         Map<String, String> h = headers();
-        String ck = cookie();
-        if (ck != null && !ck.isEmpty()) {
-            h.put("Authorization", "Bearer " + ck);
+
+        // 优先用账号的 Authorization。
+        //
+        // 分享 token（session 里的 accessToken）只在分享者开启
+        // 「免登录下载」时有效；没开启的话服务端回 207，光有分享 token
+        // 是绕不过去的 —— 必须要账号身份。
+        //
+        // 账号的 Authorization 是在网页登录时按请求头抓下来的，
+        // 形如 "Bearer xxx"，所以这里不再自己拼前缀。
+        String accountAuth = credentials == null
+                ? null : credentials.getToken(CloudLink.Platform.GUANGYA);
+        if (accountAuth != null && !accountAuth.isEmpty()) {
+            h.put("Authorization", accountAuth);
+        } else {
+            String ck = cookie();
+            if (ck != null && !ck.isEmpty()) {
+                h.put("Authorization", "Bearer " + ck);
+            }
         }
 
         String text = CloudHttp.postJson(API + "/userres/v1/get_share_download_url",
@@ -190,7 +205,16 @@ public final class GuangyaProvider implements CloudProvider {
         String code = root.optString("code", "0");
 
         if ("207".equals(code)) {
-            // 分享者关掉了免登录下载。这是对方的设置，不是我们能绕的。
+            // 分享者关掉了免登录下载。这是对方的设置，不是我们能绕的 ——
+            // 除非有账号身份。
+            boolean loggedIn = accountAuth != null && !accountAuth.isEmpty();
+            if (loggedIn) {
+                // 已经登录了还是 207：说明账号 token 用不对（可能是一次性的、
+                // 或者需要配合别的头）。这属于协议问题，不再让用户去登录。
+                throw new CloudException(CloudException.Reason.PROTOCOL_CHANGED,
+                        "光鸭这个分享要求登录，已登录但服务端仍拒绝",
+                        "服务端返回 code=207，附带的 Authorization 未被接受");
+            }
             throw new CloudException(CloudException.Reason.LOGIN_REQUIRED,
                     "该光鸭分享未开启免登录下载，需要登录光鸭账号后才能下");
         }
