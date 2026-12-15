@@ -155,6 +155,22 @@ public final class AppLocale {
     }
 
     /**
+     * 当前是不是中文环境（简体 / 台繁 / 港繁都算）。
+     *
+     * <p>网盘相关的功能（账号登录、网盘分片数设置、下载来源里的夸克 / UC）
+     * 只在中文下显示 —— 这些网盘都是国内服务，英文界面的用户用不上，
+     * 留在那里只是噪音。
+     */
+    public static boolean isChinese(Context context) {
+        if (context == null) {
+            return true;
+        }
+        // 以已经生效的资源配置为准：apply() 改的正是它。
+        Locale l = context.getResources().getConfiguration().getLocale();
+        return l != null && "zh".equals(l.getLanguage());
+    }
+
+    /**
      * 当前模式对应的显示名资源 id。
      */
     static int modeLabelRes(int mode) {

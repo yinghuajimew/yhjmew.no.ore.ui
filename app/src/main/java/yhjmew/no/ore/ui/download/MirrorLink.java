@@ -85,6 +85,18 @@ public final class MirrorLink {
      *
      * @return 永不为 null，可能为空
      */
+    /**
+     * 是否显示网盘来源（夸克 / UC）。
+     *
+     * <p>中文界面才显示；英文界面里这些国内网盘用不上，一律过滤掉。
+     * 由 {@code MainActivity} 在语言切换/启动时设置。
+     */
+    private static volatile boolean cloudEnabled = true;
+
+    public static void setCloudEnabled(boolean enabled) {
+        cloudEnabled = enabled;
+    }
+
     public static List<MirrorLink> of(VersionRepo.Entry entry) {
         List<MirrorLink> out = new ArrayList<MirrorLink>();
         if (entry == null || entry.links == null) {
@@ -124,7 +136,8 @@ public final class MirrorLink {
                 //   光鸭 —— 网页端非会员下载有大小限制（code=254）
                 // 版本源里仍然有它们的地址，这里直接跳过 ——
                 // 否则用户会看到一个点进去必然失败的来源。
-                if (cloud.platform == CloudLink.Platform.PAN123
+                if (!cloudEnabled
+                        || cloud.platform == CloudLink.Platform.PAN123
                         || cloud.platform == CloudLink.Platform.GUANGYA) {
                     continue;
                 }

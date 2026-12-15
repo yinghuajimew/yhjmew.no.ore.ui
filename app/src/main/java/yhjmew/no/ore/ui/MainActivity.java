@@ -110,6 +110,11 @@ public class MainActivity extends AppCompatActivity {
         // 加密存储不可用时不应影响主流程 —— 只是登录功能不可用。
         yhjmew.no.ore.ui.cloud.CloudMirrorResolver.init(this);
 
+        // 网盘来源只在中文界面显示。英文界面里夸克 / UC 用不上，
+        // 把它们从下载来源列表里过滤掉。
+        yhjmew.no.ore.ui.download.MirrorLink.setCloudEnabled(
+                yhjmew.no.ore.ui.utils.AppLocale.isChinese(this));
+
         signatureManager = new SignatureManager(this);
         packageDetector = new PackageDetector(this);
         apkProcessor =
@@ -1076,14 +1081,19 @@ public class MainActivity extends AppCompatActivity {
                 DownloadConfig.getThreads(this),
                 value -> DownloadConfig.setThreads(MainActivity.this, value));
 
-        addPickerSection(container, density,
-                getString(R.string.title_cloud_threads),
-                getString(R.string.msg_cloud_threads_hint),
-                DownloadConfig.CLOUD_PRESETS,
-                DownloadConfig.MIN_CLOUD_THREADS,
-                yhjmew.no.ore.ui.download.ThreadPicker.UNLIMITED,
-                DownloadConfig.getCloudThreads(this),
-                value -> DownloadConfig.setCloudThreads(MainActivity.this, value));
+        // 网盘相关功能只在中文下显示：夸克 / UC 都是国内服务，
+        // 英文界面的用户用不上，摆在设置里只是噪音。
+        boolean chineseUi = yhjmew.no.ore.ui.utils.AppLocale.isChinese(this);
+        if (chineseUi) {
+            addPickerSection(container, density,
+                    getString(R.string.title_cloud_threads),
+                    getString(R.string.msg_cloud_threads_hint),
+                    DownloadConfig.CLOUD_PRESETS,
+                    DownloadConfig.MIN_CLOUD_THREADS,
+                    yhjmew.no.ore.ui.download.ThreadPicker.UNLIMITED,
+                    DownloadConfig.getCloudThreads(this),
+                    value -> DownloadConfig.setCloudThreads(MainActivity.this, value));
+        }
 
         addPickerSection(container, density,
                 getString(R.string.title_max_tasks),
@@ -1093,72 +1103,74 @@ public class MainActivity extends AppCompatActivity {
                 DownloadConfig.getMaxTasks(this),
                 value -> DownloadConfig.setMaxTasks(MainActivity.this, value));
 
-        // ---------- 网盘账号 ----------
-        // 四家的直链都要求登录态（实测：夸克/UC 回 31001，光鸭看分享者设置，
-        // 123 必须先转存）。所以这里给出登录/登出入口，并显示当前状态。
-        View loginDivider = new View(this);
-        android.widget.LinearLayout.LayoutParams ldp =
-                new android.widget.LinearLayout.LayoutParams(
-                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1);
-        ldp.topMargin = (int) (12 * density);
-        ldp.bottomMargin = (int) (8 * density);
-        loginDivider.setLayoutParams(ldp);
-        loginDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
-        container.addView(loginDivider);
+        if (chineseUi) {
+            // ---------- 网盘账号 ----------
+            // 四家的直链都要求登录态（实测：夸克/UC 回 31001，光鸭看分享者设置，
+            // 123 必须先转存）。所以这里给出登录/登出入口，并显示当前状态。
+            View loginDivider = new View(this);
+            android.widget.LinearLayout.LayoutParams ldp =
+                    new android.widget.LinearLayout.LayoutParams(
+                            android.widget.LinearLayout.LayoutParams.MATCH_PARENT, 1);
+            ldp.topMargin = (int) (12 * density);
+            ldp.bottomMargin = (int) (8 * density);
+            loginDivider.setLayoutParams(ldp);
+            loginDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
+            container.addView(loginDivider);
 
-        android.widget.TextView tvLoginTitle = new android.widget.TextView(this);
-        tvLoginTitle.setText(getString(R.string.title_cloud_accounts));
-        tvLoginTitle.setTextSize(16f);
-        tvLoginTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
-        tvLoginTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvLoginTitle.setPadding(0, 0, 0, (int) (4 * density));
-        container.addView(tvLoginTitle);
+            android.widget.TextView tvLoginTitle = new android.widget.TextView(this);
+            tvLoginTitle.setText(getString(R.string.title_cloud_accounts));
+            tvLoginTitle.setTextSize(16f);
+            tvLoginTitle.setTextColor(android.graphics.Color.parseColor("#000000"));
+            tvLoginTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvLoginTitle.setPadding(0, 0, 0, (int) (4 * density));
+            container.addView(tvLoginTitle);
 
-        android.widget.TextView tvLoginHint = new android.widget.TextView(this);
-        tvLoginHint.setText(getString(R.string.msg_cloud_accounts_hint));
-        tvLoginHint.setTextSize(11f);
-        tvLoginHint.setTextColor(android.graphics.Color.parseColor("#888888"));
-        tvLoginHint.setPadding(0, 0, 0, (int) (8 * density));
-        container.addView(tvLoginHint);
+            android.widget.TextView tvLoginHint = new android.widget.TextView(this);
+            tvLoginHint.setText(getString(R.string.msg_cloud_accounts_hint));
+            tvLoginHint.setTextSize(11f);
+            tvLoginHint.setTextColor(android.graphics.Color.parseColor("#888888"));
+            tvLoginHint.setPadding(0, 0, 0, (int) (8 * density));
+            container.addView(tvLoginHint);
 
-        for (final yhjmew.no.ore.ui.cloud.CloudLink.Platform p
-                : new yhjmew.no.ore.ui.cloud.CloudLink.Platform[]{
-                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
-                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC}) {
+            for (final yhjmew.no.ore.ui.cloud.CloudLink.Platform p
+                    : new yhjmew.no.ore.ui.cloud.CloudLink.Platform[]{
+                            yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
+                            yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC}) {
 
-            final boolean logged =
-                    yhjmew.no.ore.ui.cloud.CloudMirrorResolver.isLoggedIn(p);
-            final android.widget.TextView[] valueView = new android.widget.TextView[1];
+                final boolean logged =
+                        yhjmew.no.ore.ui.cloud.CloudMirrorResolver.isLoggedIn(p);
+                final android.widget.TextView[] valueView = new android.widget.TextView[1];
 
-            container.addView(buildSettingRow(
-                    p.label,
-                    logged ? getString(R.string.msg_cloud_logged_in)
-                            : getString(R.string.msg_cloud_not_logged_in),
-                    valueView,
-                    v -> {
-                        if (logged) {
-                            // 已登录：点了就是退出。用弹窗确认，避免误触后
-                            // 要重新走一遍登录流程。
-                            new android.app.AlertDialog.Builder(MainActivity.this)
-                                    .setTitle(getString(R.string.title_cloud_logout, p.label))
-                                    .setMessage(getString(R.string.msg_cloud_logout_confirm))
-                                    .setPositiveButton(getString(R.string.btn_cloud_logout),
-                                            (d, w) -> {
-                                                yhjmew.no.ore.ui.cloud.CloudLoginDialog.logout(
-                                                        MainActivity.this, p,
-                                                        yhjmew.no.ore.ui.cloud.CloudMirrorResolver.store());
-                                                printLog(getString(R.string.log_cloud_logged_out, p.label));
-                                                showSettingsDialog();
-                                            })
-                                    .setNegativeButton(getString(R.string.btn_cancel), null)
-                                    .show();
-                        } else {
-                            // 全屏 WebView 登录页，结果在 onActivityResult 里回到
-                            // pendingLoginPlatform
-                            pendingLoginPlatform = p;
-                            yhjmew.no.ore.ui.cloud.CloudLoginDialog.start(MainActivity.this, p);
-                        }
-                    }));
+                container.addView(buildSettingRow(
+                        p.label,
+                        logged ? getString(R.string.msg_cloud_logged_in)
+                                : getString(R.string.msg_cloud_not_logged_in),
+                        valueView,
+                        v -> {
+                            if (logged) {
+                                // 已登录：点了就是退出。用弹窗确认，避免误触后
+                                // 要重新走一遍登录流程。
+                                new android.app.AlertDialog.Builder(MainActivity.this)
+                                        .setTitle(getString(R.string.title_cloud_logout, p.label))
+                                        .setMessage(getString(R.string.msg_cloud_logout_confirm))
+                                        .setPositiveButton(getString(R.string.btn_cloud_logout),
+                                                (d, w) -> {
+                                                    yhjmew.no.ore.ui.cloud.CloudLoginDialog.logout(
+                                                            MainActivity.this, p,
+                                                            yhjmew.no.ore.ui.cloud.CloudMirrorResolver.store());
+                                                    printLog(getString(R.string.log_cloud_logged_out, p.label));
+                                                    showSettingsDialog();
+                                                })
+                                        .setNegativeButton(getString(R.string.btn_cancel), null)
+                                        .show();
+                            } else {
+                                // 全屏 WebView 登录页，结果在 onActivityResult 里回到
+                                // pendingLoginPlatform
+                                pendingLoginPlatform = p;
+                                yhjmew.no.ore.ui.cloud.CloudLoginDialog.start(MainActivity.this, p);
+                            }
+                        }));
+            }
         }
         // ---------- 免责说明 ----------
         View discDivider = new View(this);
@@ -1740,6 +1752,8 @@ public class MainActivity extends AppCompatActivity {
                     closeHost.run();
                 }
                 AppLocale.apply(MainActivity.this);
+                yhjmew.no.ore.ui.download.MirrorLink.setCloudEnabled(
+                        yhjmew.no.ore.ui.utils.AppLocale.isChinese(MainActivity.this));
                 try {
                     recreate();
                 } catch (Throwable t) {
