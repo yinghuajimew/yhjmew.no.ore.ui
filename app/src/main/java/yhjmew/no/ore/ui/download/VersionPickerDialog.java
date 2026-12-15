@@ -236,9 +236,6 @@ public final class VersionPickerDialog {
             @Override
             public void onResult(final List<VersionRepo.Entry> latest, String error) {
                 if (error != null || latest.isEmpty()) {
-                    // 失败原因必须记下来 —— 之前只显示「输入版本号搜索」，
-                    // 用户完全不知道是网络挂了还是接口挂了
-                            + "，返回 " + (latest == null ? 0 : latest.size()) + " 条");
                     setLoading(false, "");
                     renderEmpty(activity.getString(R.string.msg_search_hint));
                     return;
@@ -463,10 +460,8 @@ public final class VersionPickerDialog {
                 for (VersionRepo.Entry e : snapshot) {
                     versions.add(e.versionAll);
                 }
-                long scanStart = System.currentTimeMillis();
                 final java.util.Map<String, Long> onDisk =
                         GameDownloader.downloadedBytesBatch(activity, versions);
-                        + (System.currentTimeMillis() - scanStart) + "ms");
                 activity.runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
