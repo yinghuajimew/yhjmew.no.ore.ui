@@ -335,8 +335,16 @@ public final class VersionRepo {
                 for (String host : API_HOSTS) {
                     try {
                         String json = httpPost(host + "/last_version", "b=0");
-                        callback.onResult(parseList(json), null);
-                        return;
+                        List<Entry> list = parseList(json);
+                        // parseList 解析不出来时返回空列表而不是抛异常。
+                        // 之前这里对空列表也直接 return（当作成功），
+                        // 于是第一个 host 返回 200 但内容为空时，第二个
+                        // host 根本不会被试到，界面就一片空白。
+                        if (list != null && !list.isEmpty()) {
+                            callback.onResult(list, null);
+                            return;
+                        }
+                        last = new Exception("empty response from " + host);
                     } catch (Exception e) {
                         last = e;
                     }
