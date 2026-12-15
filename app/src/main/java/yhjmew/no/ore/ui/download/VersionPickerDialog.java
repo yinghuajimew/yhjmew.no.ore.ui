@@ -56,6 +56,9 @@ public final class VersionPickerDialog {
     private VersionAdapter adapter;
     /** 当前列表里的版本，适配器按需取 */
     private final List<VersionRepo.Entry> items = new ArrayList<VersionRepo.Entry>();
+    /** 版本 -> 已下载字节数。render 时一次算好，buildRow 只查表 */
+    private final java.util.Map<String, Long> diskSizes =
+            new java.util.HashMap<String, Long>();
     private TextView tvStatus;
     private ProgressBar progress;
     private EditText etSearch;
@@ -408,11 +411,26 @@ public final class VersionPickerDialog {
             cachedEntries = new ArrayList<VersionRepo.Entry>(entries);
             cachedTitle = title;
         }
+        // 先把磁盘状态算好，别让 buildRow 逐行去 stat。
+        //
+        // 原来每行都会调 isDownloaded() + downloadedBytes()，后者内部对
+        // 每个版本循环检查 MAX_SEGMENTS（64）个 .part 文件 ——
+        // 25 行就是 1600 次磁盘 stat，还全在主线程上。
+        // 这是「打开就卡、滑动也卡」的真正原因。
+        java.util.List<String> versions = new ArrayList<String>();
+        for (VersionRepo.Entry e : entries) {
+            versions.add(e.versionAll);
+        }
+        final java.util.Map<String, Long> onDisk =
+                GameDownloader.downloadedBytesBatch(activity, versions);
+
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 items.clear();
                 items.addAll(entries);
+                diskSizes.clear();
+                diskSizes.putAll(onDisk);
                 if (adapter != null) {
                     adapter.notifyDataSetChanged();
                 }
@@ -629,8 +647,13 @@ public final class VersionPickerDialog {
             return;
         }
 
-        boolean downloaded = GameDownloader.isDownloaded(activity, e.versionAll);
-        long partial = GameDownloader.downloadedBytes(activity, e.versionAll);
+        // 磁盘状态在 render() 时一次算好，这里只查表 ——
+        // 每行现算会触发上千次 stat，主线程扛不住
+        Long cached = diskSizes.get(e.versionAll);
+        long onDisk = cached == null ? -1L : cached.longValue();
+        boolean downloaded = onDisk > 0
+                && GameDownloader.targetFile(activity, e.versionAll).isFile();
+        long partial = (onDisk > 0 && !downloaded) ? onDisk : 0;
 
         String msg;
         if (downloaded) {

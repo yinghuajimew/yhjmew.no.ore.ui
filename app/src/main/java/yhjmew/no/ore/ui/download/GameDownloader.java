@@ -175,6 +175,51 @@ public final class GameDownloader {
         return n;
     }
 
+    /**
+     * 批量算「每个版本已下载多少字节」。
+     *
+     * <p>逐版本调 {@link #downloadedBytes} 是 O(版本数 × MAX_SEGMENTS)
+     * 次文件操作 —— 25 个版本就是 1600 次 stat，全在 UI 线程上跑，
+     * 直接把界面拖死。
+     *
+     * <p>这里改成只扫一次目录，按前缀归类。文件数通常远小于
+     * 版本数 × 段数，所以快一个数量级。
+     */
+    static java.util.Map<String, Long> downloadedBytesBatch(Context ctx,
+                                                           java.util.List<String> versions) {
+        java.util.Map<String, Long> out = new java.util.HashMap<String, Long>();
+        for (String v : versions) {
+            out.put(v, Long.valueOf(0L));
+        }
+        File[] files = listAll(ctx);
+        java.util.Map<String, String> byPrefix = new java.util.HashMap<String, String>();
+        for (String v : versions) {
+            byPrefix.put(fileNameFor(v), v);
+        }
+        for (File f : files) {
+            if (f == null || !f.isFile()) {
+                continue;
+            }
+            String n = f.getName();
+            // 成品：Minecraft_<v>_v8a.apk
+            String owner = byPrefix.get(n);
+            if (owner != null) {
+                out.put(owner, Long.valueOf(Math.max(out.get(owner).longValue(), f.length())));
+                continue;
+            }
+            // 分段：Minecraft_<v>_v8a.apk.partN
+            int part = n.indexOf(".part");
+            if (part > 0) {
+                String base = n.substring(0, part);
+                String v = byPrefix.get(base);
+                if (v != null) {
+                    out.put(v, Long.valueOf(out.get(v).longValue() + f.length()));
+                }
+            }
+        }
+        return out;
+    }
+
     /** 删掉某个版本的所有痕迹（成品、分段、临时文件） */
     static boolean delete(Context ctx, String versionAll) {
         File target = targetFile(ctx, versionAll);
