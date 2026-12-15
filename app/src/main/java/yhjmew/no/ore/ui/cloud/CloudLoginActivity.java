@@ -776,6 +776,50 @@ public final class CloudLoginActivity extends Activity {
         return v == null ? "" : v;
     }
 
+    /**
+     * 读 hook 抓到的 token（见 TOKEN_HOOK_SCRIPT）。
+     *
+     * <p>返回 JSON 字符串，形如 {"accessToken":"...","refreshToken":"..."}，
+     * 由 Provider 自己挑字段。
+     */
+    private String collectHookedToken() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
+            return null;
+        }
+        final Object lock = new Object();
+        final String[] out = new String[1];
+        final boolean[] done = new boolean[1];
+        web.evaluateJavascript(
+                "(function(){try{return JSON.stringify(window.__oreuiTokens||{});}"
+                        + "catch(e){return '{}';}})()",
+                value -> {
+                    out[0] = unquote(value);
+                    synchronized (lock) {
+                        done[0] = true;
+                        lock.notifyAll();
+                    }
+                });
+        synchronized (lock) {
+            long deadline = System.currentTimeMillis() + 2000;
+            while (!done[0]) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) {
+                    break;
+                }
+                try {
+                    lock.wait(left);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        }
+        String v = out[0];
+        if (v == null || v.isEmpty() || "null".equals(v) || "{}".equals(v)) {
+            return null;
+        }
+        return v;
+    }
+
     private String collectLocalStorage(CloudLink.Platform p) {
         final String key = CloudLoginTargets.localStorageKey(p);
         if (key == null) {
