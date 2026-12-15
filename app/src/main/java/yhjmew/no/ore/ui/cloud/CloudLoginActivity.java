@@ -420,7 +420,12 @@ public final class CloudLoginActivity extends Activity {
             String got = cookieNames(platform);
             String why = got.isEmpty() ? "\n当前没有读到任何 cookie。"
                     : "\n已读到：" + got;
-            tvHint.setText("没检测到有效的登录状态。" + missing + why);
+            // 光鸭这类走 localStorage 的，还要把实际有的 key 列出来 ——
+            // 「没读到」可能是没登录，也可能是站点换了 key 名
+            String ls = CloudLoginTargets.usesLocalStorage(platform)
+                    ? "\nlocalStorage：" + listLocalStorageKeys()
+                    : "";
+            tvHint.setText("没检测到有效的登录状态。" + missing + why + ls);
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
@@ -657,6 +662,54 @@ public final class CloudLoginActivity extends Activity {
      * <p>123 和光鸭把 token 放在这里，cookie 里没有。值可能是纯 token，
      * 也可能是一段 JSON —— 原样存下来，由 Provider 自己解析。
      */
+    /**
+     * 列出 localStorage 里所有的 key 和值长度（不打印值本身）。
+     *
+     * <p>站点改 key 名、或者把凭据拆成几个字段存时，光看「没读到」
+     * 无法判断是没登录还是取错了 key —— 把实际有的列出来就一目了然。
+     */
+    private String listLocalStorageKeys() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
+            return "";
+        }
+        final Object lock = new Object();
+        final String[] out = new String[1];
+        final boolean[] done = new boolean[1];
+        web.evaluateJavascript(
+                "(function(){try{"
+                        + "var a=[];"
+                        + "for(var i=0;i<localStorage.length;i++){"
+                        + "  var k=localStorage.key(i);"
+                        + "  var v=localStorage.getItem(k)||'';"
+                        + "  a.push(k+'('+(v.length>0?'有值':'空')+')');"
+                        + "}"
+                        + "return a.join(', ');"
+                        + "}catch(e){return 'ERR:'+e;}})()",
+                value -> {
+                    out[0] = unquote(value);
+                    synchronized (lock) {
+                        done[0] = true;
+                        lock.notifyAll();
+                    }
+                });
+        synchronized (lock) {
+            long deadline = System.currentTimeMillis() + 2000;
+            while (!done[0]) {
+                long left = deadline - System.currentTimeMillis();
+                if (left <= 0) {
+                    break;
+                }
+                try {
+                    lock.wait(left);
+                } catch (InterruptedException e) {
+                    break;
+                }
+            }
+        }
+        String v = out[0];
+        return v == null ? "" : v;
+    }
+
     private String collectLocalStorage(CloudLink.Platform p) {
         final String key = CloudLoginTargets.localStorageKey(p);
         if (key == null) {
