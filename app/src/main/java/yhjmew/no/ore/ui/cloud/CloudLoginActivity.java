@@ -69,6 +69,9 @@ public final class CloudLoginActivity extends Activity {
     /** 从页面抓到、存在原生侧、不受导航影响的凭据 */
     private volatile String hookedToken;
 
+    /** 从页面请求头里看到的自定义鉴权字段（只有名字和长度，不含值） */
+    private volatile String seenAuthHeaders;
+
     /**
      * 页面里的 hook 抓到 token 后直接调进来。
      *
@@ -384,6 +387,42 @@ public final class CloudLoginActivity extends Activity {
              * <p>之前什么都不显示，页面白着，用户只能猜是网卡了还是登录页
              * 挂了。子资源失败（图片、埋点）不提示 —— 那些不影响登录。
              */
+            /**
+             * 偷看页面发出的请求头。
+             *
+             * <p>光鸭的 token 既不在 localStorage、也不在可读 cookie 里
+             * （cookie 明细全是 70 字节以内的指纹值），JS 层 hook fetch
+             * 也没抓到。那它一定是在请求头里 —— 关注 Authorization /
+             * X-Token 之类的字段，打出来就知道真实名字。
+             */
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(
+                    WebView v, android.webkit.WebResourceRequest req) {
+                try {
+                    String host = req.getUrl().getHost();
+                    if (host != null && host.contains("guangyapan")) {
+                        java.util.Map<String, String> h = req.getRequestHeaders();
+                        StringBuilder sb = new StringBuilder();
+                        for (java.util.Map.Entry<String, String> e : h.entrySet()) {
+                            String k = e.getKey();
+                            String val = String.valueOf(e.getValue());
+                            // 只记名字和长度，不记值
+                            if (k.startsWith("Authorization") || k.startsWith("X-")
+                                    || k.toLowerCase().contains("token")
+                                    || k.toLowerCase().contains("auth")
+                                    || k.startsWith("Cookie")) {
+                                sb.append(k).append("(").append(val.length()).append(") ");
+                            }
+                        }
+                        if (sb.length() > 0) {
+                            seenAuthHeaders = host + " " + sb;
+                        }
+                    }
+                } catch (Exception ignore) {
+                }
+                return null;
+            }
+
             @Override
             public void onReceivedError(WebView v, android.webkit.WebResourceRequest req,
                                         android.webkit.WebResourceError err) {
@@ -489,7 +528,10 @@ public final class CloudLoginActivity extends Activity {
                     + "\ncookie 明细：" + cookieDetail(platform)
                     + "\nhook：" + (hookedToken == null
                         ? "没抓到任何 token"
-                        : hookedToken));
+                        : hookedToken)
+                    + "\n请求头：" + (seenAuthHeaders == null
+                        ? "没看到任何鉴权头"
+                        : seenAuthHeaders));
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
