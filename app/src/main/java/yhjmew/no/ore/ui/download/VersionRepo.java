@@ -42,7 +42,11 @@ public final class VersionRepo {
      */
     private static final String[] API_HOSTS = {
             "https://api.mcarc.top",
-            "http://bbk.endyun.ltd:9000/api"
+            // 这里原来写的是 http://bbk.endyun.ltd:9000/api —— 明文流量被
+            // network_security_config 拦掉（Cleartext HTTP traffic not permitted），
+            // 于是备选主机等于不存在，第一个主机一挂就整个列表空白。
+            // 实测同一个域走 443 的 https 完全可用，没必要开明文口子。
+            "https://bbk.endyun.ltd/api"
     };
 
     /**

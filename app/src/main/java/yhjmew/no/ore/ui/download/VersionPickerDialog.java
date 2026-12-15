@@ -275,6 +275,14 @@ public final class VersionPickerDialog {
 
                 final VersionRepo.Entry newest = latest.get(0);
 
+                // 先把最新版本显示出来，别让用户盯着空列表等第二趟网络。
+                // 这一步几乎立即完成（数据已在手），用户马上就能看到东西；
+                // 之后 searchOfficial 回来再把完整列表补上。
+                // 临时展示，不进缓存 —— 只有一条的列表不该被当成最终结果
+                cacheable = false;
+                render(latest, activity.getString(R.string.msg_latest_version_title));
+                cacheable = true;
+
                 // 1.26.60.4 -> 1.26
                 String[] parts = newest.versionAll.split("\\.");
                 final String major = parts.length >= 2 ? parts[0] + "." + parts[1] : newest.versionAll;
@@ -287,7 +295,10 @@ public final class VersionPickerDialog {
 
                         if (list == null || list.isEmpty()) {
                             // 这个大版本搜不到 —— 至少把最新那一条显示出来
-                            render(latest, activity.getString(R.string.msg_latest_version_title));
+                            // 临时展示，不进缓存 —— 只有一条的列表不该被当成最终结果
+                cacheable = false;
+                render(latest, activity.getString(R.string.msg_latest_version_title));
+                cacheable = true;
                             return;
                         }
 
