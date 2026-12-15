@@ -1124,8 +1124,7 @@ public class MainActivity extends AppCompatActivity {
         for (final yhjmew.no.ore.ui.cloud.CloudLink.Platform p
                 : new yhjmew.no.ore.ui.cloud.CloudLink.Platform[]{
                         yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
-                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC,
-                          yhjmew.no.ore.ui.cloud.CloudLink.Platform.GUANGYA}) {
+                        yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC}) {
 
             final boolean logged =
                     yhjmew.no.ore.ui.cloud.CloudMirrorResolver.isLoggedIn(p);

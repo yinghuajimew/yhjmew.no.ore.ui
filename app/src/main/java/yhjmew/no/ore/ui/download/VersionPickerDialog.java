@@ -679,7 +679,7 @@ public final class VersionPickerDialog {
                                 // 不再出现在可下载来源里
                                 break;
                             case GUANGYA:
-                                names.add("光鸭");
+                                // 光鸭已下线（非会员网页端下载有大小限制）
                                 break;
                             default:
                                 names.add(m.displayName());

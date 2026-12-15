@@ -28,6 +28,7 @@ public final class CloudLink {
         UC("UC 网盘"),
         /** 已下线：下载他人分享的文件要收费 */
         PAN123("123 网盘"),
+        /** 已下线：网页端非会员下载有大小限制 */
         GUANGYA("光鸭云盘");
 
         public final String label;

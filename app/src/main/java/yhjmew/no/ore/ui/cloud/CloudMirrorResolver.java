@@ -47,7 +47,10 @@ public final class CloudMirrorResolver {
                 // 但不再提供可用的下载实现 —— 上层会提示「暂不支持」。
                 return null;
             case GUANGYA:
-                return new GuangyaProvider(store);
+                // 光鸭已下线：网页端非会员下载有大小限制（实测大包直接回
+                // code=254「网页端非会员下载文件大小超过限制」），
+                // 要下载得开会员或用客户端。这个不接受，直接拿掉。
+                return null;
             default:
                 return null;
         }
