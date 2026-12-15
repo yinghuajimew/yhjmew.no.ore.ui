@@ -65,6 +65,8 @@ public final class DownloadManagerDialog {
         Button btnPause;
         /** 上一帧是否在跑，用来发现「刚停下」这种状态跳变 */
         boolean wasRunning;
+        /** 网盘任务的行：进度原地更新，不重建视图 */
+        yhjmew.no.ore.ui.cloud.CloudDownloader cloud;
     }
 
     public DownloadManagerDialog(Activity activity) {
@@ -441,6 +443,14 @@ public final class DownloadManagerDialog {
         line.setBackgroundColor(Color.parseColor("#E0E0E0"));
         box.addView(line);
 
+        // 记进 rows，updateCloudProgress 靠它找到进度控件
+        Row row = new Row();
+        row.version = d.taskName();
+        row.cloud = d;
+        row.bar = pb;
+        row.tvPct = tvPct;
+        rows.put(d.taskName(), row);
+
         return box;
     }
 
@@ -459,6 +469,33 @@ public final class DownloadManagerDialog {
         return pctOf(done, total) + "%";
     }
 
+    /**
+     * 原地更新网盘任务的进度。
+     *
+     * <p>之前这里调的是 refresh()，而 refresh() 末尾又会调
+     * updateProgressOnly() —— 于是 refresh → updateProgressOnly → refresh
+     * 无限递归，界面直接卡死到要强杀。
+     *
+     * <p>现在只改文字和进度条，不重建视图，也就不会有重入问题。
+     */
+    private void updateCloudProgress() {
+        for (Map.Entry<String, Row> e : rows.entrySet()) {
+            Row r = e.getValue();
+            if (r == null || r.cloud == null) {
+                continue;
+            }
+            yhjmew.no.ore.ui.cloud.CloudDownloader d = r.cloud;
+            long done = d.lastDownloaded();
+            long total = d.lastTotal();
+            if (r.bar != null) {
+                r.bar.setProgress(pctOf(done, total));
+            }
+            if (r.tvPct != null) {
+                r.tvPct.setText(percentOf(done, total));
+            }
+        }
+    }
+
     /** 只更新进度数字，不重建视图（每 500ms 跑一次） */
 
     private void updateProgressOnly() {
@@ -472,7 +509,7 @@ public final class DownloadManagerDialog {
         // 整行重建比逐控件更新省事，代价是这几百毫秒里的按钮会短暂重建 ——
         // 只有一个任务在跑时完全察觉不到。
         if (!yhjmew.no.ore.ui.cloud.CloudDownloader.active().isEmpty()) {
-            refresh();
+            updateCloudProgress();
             return;
         }
         boolean needRebuild = false;
