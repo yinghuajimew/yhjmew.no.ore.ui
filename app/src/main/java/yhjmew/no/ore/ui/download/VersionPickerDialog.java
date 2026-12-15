@@ -17,6 +17,8 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.ListView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -50,7 +52,10 @@ public final class VersionPickerDialog {
     private final Activity activity;
     private final OnPickListener listener;
 
-    private LinearLayout listContainer;
+    private ListView listView;
+    private VersionAdapter adapter;
+    /** 当前列表里的版本，适配器按需取 */
+    private final List<VersionRepo.Entry> items = new ArrayList<VersionRepo.Entry>();
     private TextView tvStatus;
     private ProgressBar progress;
     private EditText etSearch;
@@ -125,15 +130,19 @@ public final class VersionPickerDialog {
         root.addView(progress);
 
         // ---------- 列表 ----------
-        ScrollView scroll = new ScrollView(activity);
-        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(
+        // 用 ListView 而不是 ScrollView+LinearLayout：
+        // 后者会把所有行一次性建出来，25 个版本就是二十多个复杂视图
+        // 全驻留在内存里，上下滑动时逐个 measure/layout，肉眼可见地卡。
+        // ListView 只建屏幕上能看到的几行，滚动时回收复用。
+        listView = new ListView(activity);
+        LinearLayout.LayoutParams listParams = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
-        scroll.setLayoutParams(scrollParams);
-
-        listContainer = new LinearLayout(activity);
-        listContainer.setOrientation(LinearLayout.VERTICAL);
-        scroll.addView(listContainer);
-        root.addView(scroll);
+        listView.setLayoutParams(listParams);
+        listView.setDivider(null);
+        listView.setCacheColorHint(Color.TRANSPARENT);
+        adapter = new VersionAdapter();
+        listView.setAdapter(adapter);
+        root.addView(listView);
 
         // ---------- 底部：进入下载管理 ----------
         Button btnDownloads = new Button(activity);
@@ -344,11 +353,49 @@ public final class VersionPickerDialog {
         });
     }
 
+    /**
+     * 版本列表的适配器。
+     *
+     * <p>每行仍是 {@link #buildRow} 建出来的完整视图，但 ListView 只建
+     * 屏幕上能看到的那些，滚出屏幕的会被回收。版本库二十多个版本时，
+     * 相比「一次性建满」内存和布局开销差一个数量级。
+     *
+     * <p>没有做 ViewHolder 级别的复用：那一行有两级 LinearLayout 和
+     * 五个 TextView，改成手动绑字段会让这段代码难读，而收益在
+     * 25 行量级上并不明显 —— 真正的瓶颈是「全建出来」这件事本身。
+     * 如果以后版本数上到几百，再换成 RecyclerView + ViewHolder。
+     */
+    private class VersionAdapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return items.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return items.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convertView, ViewGroup parent) {
+            float dp = activity.getResources().getDisplayMetrics().density;
+            return buildRow(items.get(position), dp);
+        }
+    }
+
     private void renderEmpty(final String msg) {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                listContainer.removeAllViews();
+                items.clear();
+                if (adapter != null) {
+                    adapter.notifyDataSetChanged();
+                }
                 tvStatus.setText(msg);
             }
         });
@@ -364,13 +411,14 @@ public final class VersionPickerDialog {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                listContainer.removeAllViews();
+                items.clear();
+                items.addAll(entries);
+                if (adapter != null) {
+                    adapter.notifyDataSetChanged();
+                }
                 tvStatus.setText(title + "  (" + entries.size() + ")");
-
-                float dp = activity.getResources().getDisplayMetrics().density;
-
-                for (final VersionRepo.Entry e : entries) {
-                    listContainer.addView(buildRow(e, dp));
+                if (listView != null) {
+                    listView.setSelection(0);
                 }
             }
         });
