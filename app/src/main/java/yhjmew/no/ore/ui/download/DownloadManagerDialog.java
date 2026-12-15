@@ -191,9 +191,13 @@ public final class DownloadManagerDialog {
 
         float dp = activity.getResources().getDisplayMetrics().density;
 
+        // 目录只扫一次。之前 rebuild 里调了三次 listAll，每次都在主线程
+        // 上 stat 一遍整个目录；文件一多就成了明显卡顿。
+        File[] all = GameDownloader.listAll(activity);
+
         // 1) 磁盘上的成品
         List<File> apks = new ArrayList<File>();
-        for (File f : GameDownloader.listAll(activity)) {
+        for (File f : all) {
             if (f != null && f.isFile() && f.getName().endsWith(".apk") && f.length() > 0) {
                 apks.add(f);
             }
@@ -204,7 +208,7 @@ public final class DownloadManagerDialog {
         for (File f : apks) {
             versions.add(versionFromFile(f.getName()));
         }
-        for (File f : GameDownloader.listAll(activity)) {
+        for (File f : all) {
             if (f != null && f.isFile() && f.getName().indexOf(".part") > 0) {
                 versions.add(versionFromFile(f.getName()));
             }
@@ -222,7 +226,11 @@ public final class DownloadManagerDialog {
                 : yhjmew.no.ore.ui.cloud.CloudDownloader.active().entrySet()) {
             yhjmew.no.ore.ui.cloud.CloudDownloader d = ce.getValue();
             if (d != null && !d.isFinished()) {
-                versions.add(ce.getKey());
+                // 用规范化名，和磁盘上的 .part / 成品文件保持一致。
+                // 活动表的 key 是带 .apk 的完整文件名，而
+                // versionFromFile() 会去掉后缀 —— 不统一的话同一个文件
+                // 会同时以两种名字进集合，列表里就出现两行。
+                versions.add(versionFromFile(ce.getKey()));
             }
         }
 
@@ -247,7 +255,7 @@ public final class DownloadManagerDialog {
         tvEmpty.setVisibility(sorted.isEmpty() ? View.VISIBLE : View.GONE);
 
         for (String ver : sorted) {
-            list.addView(buildRow(ver, dp));
+            list.addView(buildRow(ver, dp, all));
         }
     }
 
@@ -265,8 +273,23 @@ public final class DownloadManagerDialog {
      * {@code Minecraft_<version>_v8a.apk}，网盘下来的是分享里的原名。
      * 拿版本号去比对路径是行不通的，因为原名里带中文和空格。
      */
+    /** 按规范化名找活动中的网盘任务 */
+    private yhjmew.no.ore.ui.cloud.CloudDownloader findCloudTask(String version) {
+        for (Map.Entry<String, yhjmew.no.ore.ui.cloud.CloudDownloader> e
+                : yhjmew.no.ore.ui.cloud.CloudDownloader.active().entrySet()) {
+            if (versionFromFile(e.getKey()).equals(version)) {
+                return e.getValue();
+            }
+        }
+        return null;
+    }
+
     private File findCloudFile(String version) {
-        for (File f : GameDownloader.listAll(activity)) {
+        return findCloudFile(version, GameDownloader.listAll(activity));
+    }
+
+    private File findCloudFile(String version, File[] all) {
+        for (File f : all) {
             if (f == null || !f.isFile()) {
                 continue;
             }
@@ -503,11 +526,8 @@ public final class DownloadManagerDialog {
             return;
         }
         // 网盘任务不在 GameDownloader 的表里，进度要单独看。
-        // 它每 500ms 走一次这个循环，发现有没有在跑的网盘任务，
-        // 有就整行重建（buildCloudRow 会重读 lastDownloaded/lastTotal）。
-        //
-        // 整行重建比逐控件更新省事，代价是这几百毫秒里的按钮会短暂重建 ——
-        // 只有一个任务在跑时完全察觉不到。
+        // 原地更新文字和进度条，不重建视图 —— 重建会走 rebuild()，
+        // 那要扫目录、重建整棵视图树，每 500ms 来一次必然掉帧。
         if (!yhjmew.no.ore.ui.cloud.CloudDownloader.active().isEmpty()) {
             updateCloudProgress();
             return;
@@ -571,10 +591,11 @@ public final class DownloadManagerDialog {
         }
     }
 
-    private View buildRow(final String version, float dp) {
-        // 网盘任务和游戏版本任务是两种东西，分开画
-        yhjmew.no.ore.ui.cloud.CloudDownloader cloud =
-                yhjmew.no.ore.ui.cloud.CloudDownloader.find(version);
+    private View buildRow(final String version, float dp, File[] all) {
+        // 网盘任务和游戏版本任务是两种东西，分开画。
+        // 活动表的 key 是带 .apk 的原名，version 是规范化过的，
+        // 所以这里要按规范化名逐个比，不能 find(version)。
+        yhjmew.no.ore.ui.cloud.CloudDownloader cloud = findCloudTask(version);
         if (cloud != null) {
             return buildCloudRow(cloud, dp);
         }
@@ -583,7 +604,7 @@ public final class DownloadManagerDialog {
         // 和游戏包那套 Minecraft_<version>_v8a.apk 规则对不上 ——
         // 走 buildRow 的常规逻辑会用 targetFile 拼出一个不存在的路径，
         // 显示成「未下载」，删除按钮也找不到文件。
-        File cloudFile = findCloudFile(version);
+        File cloudFile = findCloudFile(version, all);
         if (cloudFile != null) {
             return buildCloudDoneRow(cloudFile, dp);
         }
