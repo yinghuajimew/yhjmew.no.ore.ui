@@ -542,4 +542,8 @@
     <string name="btn_delete">刪除</string>
     <string name="title_cloud_delete">刪除下載</string>
     <string name="msg_cloud_delete_confirm">刪除 %1$s？已下載的部分會被一併刪除。</string>
+    <string name="title_theme">外觀</string>
+    <string name="btn_theme_follow_system">跟隨系統</string>
+    <string name="btn_theme_light">淺色</string>
+    <string name="btn_theme_dark">深色</string>
 </resources>

@@ -505,4 +505,8 @@
     <string name="btn_delete">Delete</string>
     <string name="title_cloud_delete">Delete download</string>
     <string name="msg_cloud_delete_confirm">Delete %1$s? Downloaded data will be removed.</string>
+    <string name="title_theme">Appearance</string>
+    <string name="btn_theme_follow_system">Follow system</string>
+    <string name="btn_theme_light">Light</string>
+    <string name="btn_theme_dark">Dark</string>
 </resources>

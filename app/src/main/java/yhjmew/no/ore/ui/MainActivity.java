@@ -102,6 +102,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // 深色模式要在 super.onCreate 之前定下来，否则会先按旧模式
+        // 画一帧再切过去 —— 夜里那一帧白底就是「闪光弹」的来源。
+        yhjmew.no.ore.ui.utils.AppTheme.apply(this);
         super.onCreate(savedInstanceState);
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
@@ -140,6 +143,10 @@ public class MainActivity extends AppCompatActivity {
         binding.btnMakeClone.setOnClickListener(v -> startWithDisclaimer(PICK_MODE_CLONE));
 
         binding.btnDownloadGame.setOnClickListener(v -> showVersionPicker());
+
+        // 每次启动清空日志文件：那个文件是给排查现场用的，
+        // 跨启动累积几千行只会让真正相关的那段越来越难找。
+        truncateLogFile();
 
         printLog(getString(R.string.log_app_started));
         printLog(getString(R.string.log_current_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
@@ -1182,6 +1189,42 @@ public class MainActivity extends AppCompatActivity {
         discDivider.setBackgroundColor(android.graphics.Color.parseColor("#CCCCCC"));
         container.addView(discDivider);
 
+        // ---------- 外观 ----------
+        container.addView(buildSettingRow(
+                getString(R.string.title_theme),
+                getString(yhjmew.no.ore.ui.utils.AppTheme.modeLabelRes(
+                        yhjmew.no.ore.ui.utils.AppTheme.getMode(this))),
+                null,
+                v -> {
+                    final int[] modes = {
+                            yhjmew.no.ore.ui.utils.AppTheme.MODE_SYSTEM,
+                            yhjmew.no.ore.ui.utils.AppTheme.MODE_LIGHT,
+                            yhjmew.no.ore.ui.utils.AppTheme.MODE_DARK,
+                    };
+                    String[] labels = new String[modes.length];
+                    int checked = 0;
+                    int current = yhjmew.no.ore.ui.utils.AppTheme.getMode(this);
+                    for (int i = 0; i < modes.length; i++) {
+                        labels[i] = getString(
+                                yhjmew.no.ore.ui.utils.AppTheme.modeLabelRes(modes[i]));
+                        if (modes[i] == current) {
+                            checked = i;
+                        }
+                    }
+                    new android.app.AlertDialog.Builder(MainActivity.this)
+                            .setTitle(getString(R.string.title_theme))
+                            .setSingleChoiceItems(labels, checked, (dlg, which) -> {
+                                dlg.dismiss();
+                                yhjmew.no.ore.ui.utils.AppTheme.setMode(
+                                        MainActivity.this, modes[which]);
+                                // 立刻应用。setDefaultNightMode 会触发各 Activity
+                                // 重建，不需要自己 recreate()。
+                                yhjmew.no.ore.ui.utils.AppTheme.apply(MainActivity.this);
+                            })
+                            .setNegativeButton(getString(R.string.btn_cancel), null)
+                            .show();
+                }));
+
         // 点一下重新看一遍说明。这个入口让"我明明点过不再显示，但想再看"有地方去，
         // 也方便出问题时向别人展示这份提示。
         container.addView(buildSettingRow(
@@ -1954,6 +1997,40 @@ public class MainActivity extends AppCompatActivity {
         }
         try {
             logWriter.submit(() -> appendLogFileSync(line));
+        } catch (Exception ignore) {
+        }
+    }
+
+    /**
+     * 清空日志文件。
+     *
+     * <p>App 启动时调一次。日志文件的意义是「这次运行出了什么」，
+     * 保留历史反而让用户翻不到当前那段。
+     *
+     * <p>放后台线程 —— 主线程上做文件 IO 不划算，而且这时候正忙着
+     * 初始化界面。清空失败（文件不存在、没权限）都不影响使用。
+     */
+    private void truncateLogFile() {
+        if (logWriter == null) {
+            synchronized (logWriteLock) {
+                if (logWriter == null) {
+                    logWriter = java.util.concurrent.Executors.newSingleThreadExecutor();
+                }
+            }
+        }
+        try {
+            logWriter.submit(() -> {
+                synchronized (logWriteLock) {
+                    try {
+                        java.io.File dir = yhjmew.no.ore.ui.download.GameDownloader.dir(this);
+                        java.io.File f = new java.io.File(dir, "log.txt");
+                        if (f.isFile()) {
+                            new java.io.FileOutputStream(f).close();
+                        }
+                    } catch (Exception ignore) {
+                    }
+                }
+            });
         } catch (Exception ignore) {
         }
     }
