@@ -66,6 +66,24 @@ public final class CloudLoginActivity extends Activity {
      * <p>只改 UA 字符串不够，必须把这个对象也覆盖掉。
      * maxTouchPoints 一并归零：桌面浏览器通常没有触摸点。
      */
+    /**
+     * 截获登录接口返回的 token。
+     *
+     * <p>光鸭登录成功后 localStorage 是空的，cookie 里也只有指纹类短值
+     * （deviceid / xl_fp_rt / smidV2 / thumbcache）—— 凭据既不在
+     * localStorage 也不在可读 cookie 里。
+     *
+     * <p>换一个更可靠的位置：它登录时一定会向 account.guangyapan.com
+     * 发请求，响应里带着 accessToken / refreshToken（文析的接口登录
+     * 拿到的就是这两个字段）。这里 hook fetch 和 XMLHttpRequest，
+     * 把响应里形如 xxxToken 的长字符串存进 window.__oreuiTokens。
+     *
+     * <p>比猜存储位置稳：不管它把 token 存哪、存不存，我们拿的是
+     * 服务端返回的原始值。
+     */
+    private static final String TOKEN_HOOK_SCRIPT =
+            "(function(){if(window.__oreuiTokenHook)return;window.__oreuiTokenHook=true;window.__oreuiTokens=window.__oreuiTokens||{};function grab(text){  if(!text||text.length<20||text.length>200000)return;  if(text.indexOf(\"oken\")<0)return;  var o;try{o=JSON.parse(text);}catch(e){return;}  var walk=function(v){    if(!v||typeof v!==\"object\")return;    for(var k in v){      if(!Object.prototype.hasOwnProperty.call(v,k))continue;      var val=v[k];      if(typeof val===\"string\"&&val.length>=16&&         /(access|refresh|token|session|auth)/i.test(k)){        window.__oreuiTokens[k]=val;      }else if(val&&typeof val===\"object\"){walk(val);}    }  };  walk(o);}try{  var of=window.fetch;  if(of){window.fetch=function(){    var args=arguments;    return of.apply(this,args).then(function(r){      try{var c=r.clone();c.text().then(grab);}catch(e){}      return r;    });  };}}catch(e){}try{  var op=XMLHttpRequest.prototype.open;  var os=XMLHttpRequest.prototype.send;  XMLHttpRequest.prototype.open=function(){    this.__oreuiUrl=arguments[1]||\"\";return op.apply(this,arguments);  };  XMLHttpRequest.prototype.send=function(){    var x=this;    x.addEventListener(\"load\",function(){      try{if(x.responseType===\"\"||x.responseType===\"text\"){grab(x.responseText);}}catch(e){}    });    return os.apply(this,arguments);  };}catch(e){}})();";
+
     private static final String DESKTOP_HINTS_SCRIPT =
             "(function(){"
                     + "try{"
@@ -294,6 +312,8 @@ public final class CloudLoginActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     // 必须早于页面的 SPA 脚本判断设备，否则改晚了没用
                     v.evaluateJavascript(DESKTOP_HINTS_SCRIPT, null);
+                    // hook 更要早 —— 登录请求可能在页面刚加载时就发出去
+                    v.evaluateJavascript(TOKEN_HOOK_SCRIPT, null);
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
             }
@@ -411,7 +431,12 @@ public final class CloudLoginActivity extends Activity {
         }
 
         final String cookie = collectCookie(platform);
-        final String token = collectLocalStorage(platform);
+        String token = collectLocalStorage(platform);
+        if (token == null || token.isEmpty()) {
+            // localStorage 里没有 —— 光鸭就是这种情况（实测完全为空）。
+            // 退回用 hook 抓到的 token。
+            token = collectHookedToken();
+        }
 
         if (!looksLoggedIn(platform, cookie, token)) {
             String missing = missingHint(platform);
@@ -475,8 +500,8 @@ public final class CloudLoginActivity extends Activity {
                 return "需要 Cookie 里同时有 __pus 和 __puus。请在页面上完成登录，"
                         + "看到文件列表后再点「已完成」。";
             case GUANGYA:
-                return "需要 localStorage 里的登录凭据。请在 #/oauth/login 页面上"
-                        + "完成登录后再点「已完成」。";
+                return "需要拿到登录 token。请在页面上扫码或输入账号登录，"
+                        + "看到自己的文件列表后再点「已完成」。";
             default:
                 return "";
         }
@@ -485,8 +510,8 @@ public final class CloudLoginActivity extends Activity {
     /**
      * 登录态是否齐全。
      *
-     * <p>夸克 / UC 看两个 cookie；123 / 光鸭看 localStorage。
-     * 光鸭和 123 也可能顺带写 cookie，所以两边任一有值就算登上了。
+     * <p>夸克 / UC 看两个 cookie；光鸭看 token
+     * （它既不用 localStorage 也不写可读 cookie，token 靠 hook 登录响应拿到）。
      */
     static boolean looksLoggedIn(CloudLink.Platform p, String cookie, String token) {
         switch (p) {
