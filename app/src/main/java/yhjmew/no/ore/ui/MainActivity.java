@@ -1912,6 +1912,97 @@ public class MainActivity extends AppCompatActivity {
         // binding.scrollViewLog.post(() -> binding.scrollViewLog.fullScroll(ScrollView.FOCUS_DOWN));
         binding.scrollViewLog.post(() -> binding.scrollViewLog.smoothScrollTo(0, binding.scrollViewLog.getChildAt(0)
                 .getBottom()));
+        appendLogFile(logLine);
+    }
+
+    /** 日志文件写入器：单线程串行，不堵主线程 */
+    private java.util.concurrent.ExecutorService logWriter;
+    private final Object logWriteLock = new Object();
+
+    /**
+     * 把一行日志追加到下载目录下的 log.txt。
+     *
+     * <p>为什么要落盘：界面卡死 / ANR 时日志框根本翻不动，用户也没法把
+     * 那一屏抄出来。写到文件里，哪怕界面动不了，也能用文件管理器打开看。
+     *
+     * <p>两个约束：
+     * <ul>
+     *   <li><b>必须异步</b> —— 写文件是 IO，在 printLog 里同步做只会让
+     *       卡顿更严重（而 printLog 正被频繁调用）。</li>
+     *   <li><b>不能无限涨</b> —— 超过 256KB 就只留后半段重写。</li>
+     * </ul>
+     */
+    private void appendLogFile(final String line) {
+        if (logWriter == null) {
+            synchronized (logWriteLock) {
+                if (logWriter == null) {
+                    logWriter = java.util.concurrent.Executors.newSingleThreadExecutor();
+                }
+            }
+        }
+        try {
+            logWriter.submit(() -> appendLogFileSync(line));
+        } catch (Exception ignore) {
+        }
+    }
+
+    private void appendLogFileSync(String line) {
+        synchronized (logWriteLock) {
+            try {
+                java.io.File dir = yhjmew.no.ore.ui.download.GameDownloader.dir(this);
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                java.io.File f = new java.io.File(dir, "log.txt");
+                // 超过 256KB 截掉前半段，避免文件无限涨
+                if (f.isFile() && f.length() > 256 * 1024) {
+                    byte[] all = readFileBytes(f);
+                    int keep = 128 * 1024;
+                    if (all.length > keep) {
+                        byte[] tail = new byte[keep];
+                        System.arraycopy(all, all.length - keep, tail, 0, keep);
+                        java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                        try {
+                            fo.write(tail);
+                        } finally {
+                            fo.close();
+                        }
+                    }
+                }
+                java.io.FileOutputStream out = new java.io.FileOutputStream(f, true);
+                try {
+                    out.write(line.getBytes("UTF-8"));
+                    out.flush();
+                } finally {
+                    out.close();
+                }
+            } catch (Exception ignore) {
+                // 日志写不出去不该影响主流程
+            }
+        }
+    }
+
+    private static byte[] readFileBytes(java.io.File f) {
+        java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+        java.io.FileInputStream in = null;
+        try {
+            in = new java.io.FileInputStream(f);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                bos.write(buf, 0, n);
+            }
+            return bos.toByteArray();
+        } catch (Exception e) {
+            return new byte[0];
+        } finally {
+            try {
+                if (in != null) {
+                    in.close();
+                }
+            } catch (Exception ignore) {
+            }
+        }
     }
 
     private void showUpdateDialog(final String newVersion, final List<UpdateManager.DownloadSource> sources, final String changelog, final boolean forceUpdate) {
