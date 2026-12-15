@@ -85,31 +85,6 @@ public final class VersionPickerDialog {
         this.listener = listener;
     }
 
-    /**
-     * 往主界面日志框打一行。
-     *
-     * <p>卡顿这类问题光看现象猜不准 —— 到底是网络、JSON 解析还是磁盘 IO，
-     * 打完日志一眼就能看出是哪一段慢。
-     */
-    private void log(String msg) {
-        if (activity instanceof MainActivity) {
-            ((MainActivity) activity).printLog(msg);
-        }
-    }
-
-    /** 上一次打日志的时间点，用来算耗时 */
-    private long tMark;
-
-    private void mark() {
-        tMark = System.currentTimeMillis();
-    }
-
-    private void lap(String label) {
-        long now = System.currentTimeMillis();
-        log(label + " 耗时 " + (now - tMark) + "ms");
-        tMark = now;
-    }
-
     public void show() {
         float dp = activity.getResources().getDisplayMetrics().density;
         int pad = (int) (16 * dp);
@@ -249,11 +224,9 @@ public final class VersionPickerDialog {
      */
     private void loadLatest() {
         mark();
-        log("版本列表：开始加载");
         // 有缓存就直接画，不发请求。
         // 用户点「下载游戏」通常只是想选个版本，没必要每次都等几秒。
         if (cachedEntries != null && !cachedEntries.isEmpty()) {
-            log("版本列表：命中缓存（" + cachedEntries.size() + " 个版本）");
             render(cachedEntries, cachedTitle == null ? "" : cachedTitle);
             setLoading(false, "");
             return;
@@ -262,11 +235,9 @@ public final class VersionPickerDialog {
         VersionRepo.latestOfficial(new VersionRepo.Callback() {
             @Override
             public void onResult(final List<VersionRepo.Entry> latest, String error) {
-                lap("latestOfficial 返回（网络）");
                 if (error != null || latest.isEmpty()) {
                     // 失败原因必须记下来 —— 之前只显示「输入版本号搜索」，
                     // 用户完全不知道是网络挂了还是接口挂了
-                    log("版本列表：latestOfficial 失败，error=" + error
                             + "，返回 " + (latest == null ? 0 : latest.size()) + " 条");
                     setLoading(false, "");
                     renderEmpty(activity.getString(R.string.msg_search_hint));
@@ -290,7 +261,6 @@ public final class VersionPickerDialog {
                 VersionRepo.searchOfficial(major, true, new VersionRepo.Callback() {
                     @Override
                     public void onResult(List<VersionRepo.Entry> list, String err2) {
-                        lap("searchOfficial 返回（网络）");
                         setLoading(false, "");
 
                         if (list == null || list.isEmpty()) {
@@ -437,7 +407,6 @@ public final class VersionPickerDialog {
             long cost = System.currentTimeMillis() - t0;
             // 只报慢的。一行正常应该 < 10ms，超过 50ms 说明有问题
             if (cost > 50) {
-                log("版本列表：第 " + position + " 行构建耗时 " + cost + "ms");
             }
             return v;
         }
@@ -483,7 +452,6 @@ public final class VersionPickerDialog {
                 if (listView != null) {
                     listView.setSelection(0);
                 }
-                log("版本列表：已交给 ListView（" + snapshot.size() + " 行，磁盘状态稍后回填）");
             }
         });
 
@@ -498,7 +466,6 @@ public final class VersionPickerDialog {
                 long scanStart = System.currentTimeMillis();
                 final java.util.Map<String, Long> onDisk =
                         GameDownloader.downloadedBytesBatch(activity, versions);
-                log("版本列表：扫描磁盘耗时 "
                         + (System.currentTimeMillis() - scanStart) + "ms");
                 activity.runOnUiThread(new Runnable() {
                     @Override
