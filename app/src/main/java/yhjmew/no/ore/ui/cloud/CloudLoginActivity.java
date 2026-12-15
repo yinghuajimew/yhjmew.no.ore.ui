@@ -425,7 +425,8 @@ public final class CloudLoginActivity extends Activity {
             String ls = CloudLoginTargets.usesLocalStorage(platform)
                     ? "\nlocalStorage：" + listLocalStorageKeys()
                     : "";
-            tvHint.setText("没检测到有效的登录状态。" + missing + why + ls);
+            tvHint.setText("没检测到有效的登录状态。" + missing + why + ls
+                    + "\ncookie 明细：" + cookieDetail(platform));
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
