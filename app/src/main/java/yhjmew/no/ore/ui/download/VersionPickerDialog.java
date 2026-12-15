@@ -57,6 +57,21 @@ public final class VersionPickerDialog {
     private String lastQuery = "";
     private AlertDialog dialogRef;
 
+    /**
+     * 上一次成功加载的版本列表。
+     *
+     * <p>版本库变动很慢，没必要每次打开对话框都重新拉一遍 —— 每次
+     * 都要发两三个网络请求、等几秒，用户点「下载游戏」只是想选个版本。
+     *
+     * <p>进程内缓存：App 活着就一直用；杀掉重进会重新拉，
+     * 顺手也就拿到了新版本。手动点「搜索」时不走缓存。
+     */
+    /** 本次 render 的结果要不要写进缓存（搜索时为 false） */
+    private boolean cacheable = true;
+
+    private static List<VersionRepo.Entry> cachedEntries;
+    private static String cachedTitle;
+
     public VersionPickerDialog(Activity activity, OnPickListener listener) {
         this.activity = activity;
         this.listener = listener;
@@ -196,6 +211,13 @@ public final class VersionPickerDialog {
      * 所以搜不到时至少保住最新那一条，不能什么都不显示。
      */
     private void loadLatest() {
+        // 有缓存就直接画，不发请求。
+        // 用户点「下载游戏」通常只是想选个版本，没必要每次都等几秒。
+        if (cachedEntries != null && !cachedEntries.isEmpty()) {
+            render(cachedEntries, cachedTitle == null ? "" : cachedTitle);
+            setLoading(false, "");
+            return;
+        }
         setLoading(true, activity.getString(R.string.msg_fetching_latest));
         VersionRepo.latestOfficial(new VersionRepo.Callback() {
             @Override
@@ -260,9 +282,13 @@ public final class VersionPickerDialog {
 
     private void doSearch(String query) {
         if (query.isEmpty()) {
+            // 清空搜索框 = 回到默认列表，这时用缓存
+            cacheable = true;
             loadLatest();
             return;
         }
+        // 搜索结果的缓存没有意义，别污染默认列表
+        cacheable = false;
         // 低于 1.21 直接拦掉，别浪费一次请求
         if (!isAtLeast1_21(query)) {
             renderEmpty(activity.getString(R.string.err_version_too_old,
@@ -329,6 +355,12 @@ public final class VersionPickerDialog {
     }
 
     private void render(final List<VersionRepo.Entry> entries, final String title) {
+        // 只有「默认列表」才进缓存 —— 搜索结果是一次性的，
+        // 缓存它会让下次打开显示上次搜的东西。
+        if (cacheable) {
+            cachedEntries = new ArrayList<VersionRepo.Entry>(entries);
+            cachedTitle = title;
+        }
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
