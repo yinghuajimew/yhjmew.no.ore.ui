@@ -256,6 +256,98 @@ public final class DownloadManagerDialog {
      * 这几个概念，数据来源完全不同（一个读 GameDownloader.Task，
      * 一个读 CloudDownloader）。
      */
+    /**
+     * 在下载目录里找已完成的网盘文件。
+     *
+     * <p>判据是「文件名不等于游戏包那套命名」—— 游戏包永远是
+     * {@code Minecraft_<version>_v8a.apk}，网盘下来的是分享里的原名。
+     * 拿版本号去比对路径是行不通的，因为原名里带中文和空格。
+     */
+    private File findCloudFile(String version) {
+        for (File f : GameDownloader.listAll(activity)) {
+            if (f == null || !f.isFile()) {
+                continue;
+            }
+            String n = f.getName();
+            if (!n.endsWith(".apk") || n.indexOf(".part") >= 0) {
+                continue;
+            }
+            if (versionFromFile(n).equals(version)) {
+                return f;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 已下载完成的网盘文件行。
+     *
+     * <p>没有进度条（下载结束了），只有文件名、体积和「删除」。
+     */
+    private View buildCloudDoneRow(final File file, float dp) {
+        LinearLayout box = new LinearLayout(activity);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int vp = (int) (10 * dp);
+        box.setPadding(0, vp, 0, vp);
+
+        LinearLayout head = new LinearLayout(activity);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView tvName = new TextView(activity);
+        tvName.setText(file.getName());
+        tvName.setTextSize(14f);
+        tvName.setTextColor(Color.BLACK);
+        tvName.setTypeface(null, Typeface.BOLD);
+        tvName.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(tvName);
+
+        TextView tvSize = new TextView(activity);
+        tvSize.setTextSize(11f);
+        tvSize.setTextColor(Color.parseColor("#666666"));
+        tvSize.setText(GameDownloader.fmt(file.length()));
+        head.addView(tvSize);
+        box.addView(head);
+
+        LinearLayout foot = new LinearLayout(activity);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(0, (int) (6 * dp), 0, 0);
+
+        TextView tvState = new TextView(activity);
+        tvState.setTextSize(11f);
+        tvState.setTextColor(Color.parseColor("#2E7D32"));
+        tvState.setText(activity.getString(R.string.msg_already_downloaded));
+        tvState.setLayoutParams(new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        foot.addView(tvState);
+
+        TextView btnDelete = new TextView(activity);
+        btnDelete.setText(activity.getString(R.string.btn_delete));
+        btnDelete.setTextSize(11f);
+        btnDelete.setTextColor(Color.parseColor("#C0392B"));
+        btnDelete.setPadding((int) (6 * dp), 0, 0, 0);
+        btnDelete.setOnClickListener(v -> {
+            if (file.delete()) {
+                refresh();
+            }
+        });
+        foot.addView(btnDelete);
+
+        box.addView(foot);
+
+        View line = new View(activity);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 1);
+        lp.topMargin = (int) (10 * dp);
+        line.setLayoutParams(lp);
+        line.setBackgroundColor(Color.parseColor("#E0E0E0"));
+        box.addView(line);
+
+        return box;
+    }
+
     private View buildCloudRow(final yhjmew.no.ore.ui.cloud.CloudDownloader d, float dp) {
         LinearLayout box = new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -373,6 +465,16 @@ public final class DownloadManagerDialog {
         if (refreshing) {
             return;
         }
+        // 网盘任务不在 GameDownloader 的表里，进度要单独看。
+        // 它每 500ms 走一次这个循环，发现有没有在跑的网盘任务，
+        // 有就整行重建（buildCloudRow 会重读 lastDownloaded/lastTotal）。
+        //
+        // 整行重建比逐控件更新省事，代价是这几百毫秒里的按钮会短暂重建 ——
+        // 只有一个任务在跑时完全察觉不到。
+        if (!yhjmew.no.ore.ui.cloud.CloudDownloader.active().isEmpty()) {
+            refresh();
+            return;
+        }
         boolean needRebuild = false;
 
         for (final Map.Entry<String, Row> e : rows.entrySet()) {
@@ -438,6 +540,15 @@ public final class DownloadManagerDialog {
                 yhjmew.no.ore.ui.cloud.CloudDownloader.find(version);
         if (cloud != null) {
             return buildCloudRow(cloud, dp);
+        }
+        // 已下载完成的网盘文件：任务已从活动表移除，但文件还在磁盘上。
+        // 它的文件名是分享里的原名（「Minecraft PE 1.26.70.3 v8a去音乐包.apk」），
+        // 和游戏包那套 Minecraft_<version>_v8a.apk 规则对不上 ——
+        // 走 buildRow 的常规逻辑会用 targetFile 拼出一个不存在的路径，
+        // 显示成「未下载」，删除按钮也找不到文件。
+        File cloudFile = findCloudFile(version);
+        if (cloudFile != null) {
+            return buildCloudDoneRow(cloudFile, dp);
         }
 
         Row row = new Row();

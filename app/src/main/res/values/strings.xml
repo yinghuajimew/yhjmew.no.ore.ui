@@ -502,4 +502,5 @@
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">Done</string>
     <string name="err_no_mirror_hint">No mirror is available for this version yet (cloud share / relay / direct link). Try again once the upstream source adds one.</string>
+    <string name="btn_delete">Delete</string>
 </resources>

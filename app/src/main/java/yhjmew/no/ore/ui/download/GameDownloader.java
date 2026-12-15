@@ -82,7 +82,7 @@ public final class GameDownloader {
      * 写公共目录需要「所有文件访问权限」，主界面两个处理按钮
      * 本来就会申请它，这里只需要在没权限时回退到私有目录兜底。
      */
-    static File dir(Context ctx) {
+    public static File dir(Context ctx) {
         File pub = publicDir();
         if (pub != null) {
             if (!pub.exists()) {
@@ -107,7 +107,7 @@ public final class GameDownloader {
     }
 
     /** 公共下载目录；拿不到（无权限/存储未挂载）返回 null */
-    static File publicDir() {
+    public static File publicDir() {
         try {
             File root = Environment.getExternalStoragePublicDirectory(
                     Environment.DIRECTORY_DOWNLOADS);
@@ -121,13 +121,13 @@ public final class GameDownloader {
     }
 
     /** 是否真的用上了公共目录（界面据此提示权限） */
-    static boolean usingPublicDir(Context ctx) {
+    public static boolean usingPublicDir(Context ctx) {
         return dir(ctx).getAbsolutePath().startsWith(
                 Environment.getExternalStorageDirectory().getAbsolutePath() + "/Download/");
     }
 
     /** 给用户看的路径 */
-    static String displayDir(Context ctx) {
+    public static String displayDir(Context ctx) {
         File d = dir(ctx);
         String p = d.getAbsolutePath();
         int idx = p.indexOf("/Android/data/");

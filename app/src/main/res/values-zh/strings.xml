@@ -502,4 +502,5 @@
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">完成</string>
     <string name="err_no_mirror_hint">这个版本在版本源里还没有任何可用镜像（网盘分享 / 中转 / 直链）。等上游补上链接后再试。</string>
+    <string name="btn_delete">删除</string>
 </resources>

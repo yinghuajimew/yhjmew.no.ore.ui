@@ -148,7 +148,13 @@ public final class CloudDownloader {
         final int segsWanted = threads > 0 ? DownloadConfig.clampCloudThreads(threads)
                 : DownloadConfig.getCloudThreads(context);
 
-        File dir = new File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "cloud");
+        // 和游戏包下载用同一个目录（公共 Download/Minecraft_oreUI/，
+        // 没权限才回退到应用私有目录）。
+        //
+        // 之前这里是自己拼的 getExternalFilesDir(...)/cloud —— 那在
+        // Android/data/<包名>/files/ 下面，Android 11+ 的文件管理器
+        // 默认根本进不去。用户下完找不到文件，等于白下。
+        File dir = yhjmew.no.ore.ui.download.GameDownloader.dir(context);
         if (!dir.exists() && !dir.mkdirs()) {
             throw new Exception("无法创建下载目录");
         }
