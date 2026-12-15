@@ -223,7 +223,6 @@ public final class VersionPickerDialog {
      * 所以搜不到时至少保住最新那一条，不能什么都不显示。
      */
     private void loadLatest() {
-        mark();
         // 有缓存就直接画，不发请求。
         // 用户点「下载游戏」通常只是想选个版本，没必要每次都等几秒。
         if (cachedEntries != null && !cachedEntries.isEmpty()) {
