@@ -417,6 +417,21 @@ public final class CloudLoginActivity extends Activity {
                         if (sb.length() > 0) {
                             seenAuthHeaders = host + " " + sb;
                         }
+                        // ★ 真正的收获：把 Authorization 的值存下来。
+                        // 光鸭登录后调 api 时带的是
+                        //   Authorization: <819 字符>
+                        // 它既不在 localStorage、也不在可读 cookie 里，
+                        // JS 层 hook 也被 axios 的默认 headers 绕过了 ——
+                        // 只有请求头这条路能拿到。
+                        for (java.util.Map.Entry<String, String> e : h.entrySet()) {
+                            if (e.getKey() != null
+                                    && e.getKey().equalsIgnoreCase("Authorization")) {
+                                String val = String.valueOf(e.getValue());
+                                if (val != null && val.length() > 16) {
+                                    hookedToken = val;
+                                }
+                            }
+                        }
                     }
                 } catch (Exception ignore) {
                 }
