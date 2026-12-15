@@ -123,25 +123,19 @@ public class UpdateManager {
             public void run() {
                 String currentVersion = getCurrentVersion();
 
-                notifyLog(context.getString(R.string.log_total_sources) + UPDATE_CHECK_URLS.length + context.getString(R.string.fmt_update_sources));
 
                 for (int i = 0; i < UPDATE_CHECK_URLS.length; i++) {
                     String checkUrl = UPDATE_CHECK_URLS[i];
                     try {
-                        notifyLog(context.getString(R.string.log_try_source) + (i + 1) + "/" + UPDATE_CHECK_URLS.length + ": " + getDomainName(checkUrl));
 
                         String json = fetchUrl(checkUrl, 10000);
                         if (json != null && json.length() > 0) {
-                            notifyLog(context.getString(R.string.log_from) + getDomainName(checkUrl) + context.getString(R.string.log_got_update_info));
                             parseUpdateResponse(json, currentVersion, isManual);
                             return;
                         }
                     } catch (Exception e) {
                         notifyLog(context.getString(R.string.log_source) + (i + 1) + context.getString(R.string.err_fail) + e.getMessage());
 
-                        if (i < UPDATE_CHECK_URLS.length - 1) {
-                            notifyLog(context.getString(R.string.log_next_source));
-                        }
                     }
                 }
 
@@ -166,7 +160,6 @@ public class UpdateManager {
      * 获取 URL 内容（类的成员方法）
      */
     private String fetchUrl(String urlString, int timeout) throws Exception {
-        notifyLog(context.getString(R.string.log_requesting) + getDomainName(urlString));
 
         java.net.URL url = new java.net.URL(urlString);
         java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
@@ -192,24 +185,20 @@ public class UpdateManager {
         }
 
         int responseCode = conn.getResponseCode();
-        notifyLog(context.getString(R.string.log_response_code) + responseCode);
 
         // 处理重定向（虽然已设置自动跟随，但有些服务器需要手动处理）
         if (responseCode >= 300 && responseCode < 400) {
             String newUrl = conn.getHeaderField("Location");
             conn.disconnect();
-            notifyLog(context.getString(R.string.log_redirect) + newUrl);
             return fetchUrl(newUrl, timeout);
         }
 
         if (responseCode == 200) {
             // 检查 Content-Type
             String contentType = conn.getContentType();
-            notifyLog(context.getString(R.string.log_content_type) + (contentType != null ? contentType : "null"));
 
             // 检查 Content-Length
             int contentLength = conn.getContentLength();
-            notifyLog(context.getString(R.string.log_content_length) + contentLength);
 
             // 如果返回的是 HTML，说明有问题
             if (contentType != null && contentType.toLowerCase().contains("text/html")) {
@@ -235,7 +224,6 @@ public class UpdateManager {
             conn.disconnect();
 
             byte[] responseBytes = baos.toByteArray();
-            notifyLog(context.getString(R.string.log_actual_read) + responseBytes.length + context.getString(R.string.fmt_bytes));
 
             // 检查是否为空
             if (responseBytes.length == 0) {
@@ -247,7 +235,6 @@ public class UpdateManager {
             try {
                 response = new String(responseBytes, "UTF-8");
             } catch (Exception e) {
-                notifyLog(context.getString(R.string.log_utf8_fallback));
                 try {
                     response = new String(responseBytes, "GBK");
                 } catch (Exception e2) {
@@ -261,7 +248,6 @@ public class UpdateManager {
                 response = response.substring(1);
             }
 
-            notifyLog(context.getString(R.string.log_response_preview) + response.substring(0, Math.min(100, response.length())));
 
             // 验证是否为 JSON
             if (!response.startsWith("{") && !response.startsWith("[")) {
@@ -328,23 +314,14 @@ public class UpdateManager {
                 sources.add(new DownloadSource(name, url, region));
             }
 
-            // 添加详细日志
-            notifyLog(context.getString(R.string.title_version_info));
-            notifyLog(context.getString(R.string.fmt_current_version) + currentVersion);
-            notifyLog(context.getString(R.string.fmt_latest_version) + latestVersion);
-            notifyLog(context.getString(R.string.fmt_min_version) + minVersion);
-            notifyLog(context.getString(R.string.log_force_update_flag) + forceUpdate);
-
             // 判断逻辑
             boolean isLowerThanMin = isVersionLowerThan(currentVersion, minVersion);
-            notifyLog(context.getString(R.string.log_below_min_version) + isLowerThanMin);
 
             // 只有当「确实存在更新的版本」时才可能强制。
             // 原来的写法是 if (forceUpdate || isLowerThanMin)，不校验版本高低：
             // 已是最新版、甚至比 update.json 里的版本还新，照样弹强制更新框，
             // 只能靠手动改 update.json 绕开 —— 这就是之前强制更新用不了的原因。
             boolean hasNewVersion = isNewerVersion(currentVersion, latestVersion);
-            notifyLog(context.getString(R.string.title_there_is_new_version) + hasNewVersion);
 
             if (!hasNewVersion) {
                 // 已是最新（或更新），不提更新，也就不存在强制。
@@ -900,7 +877,6 @@ public class UpdateManager {
                 responseCode == 307 || responseCode == 308) {
             String newUrl = conn.getHeaderField("Location");
             conn.disconnect();
-            notifyLog(context.getString(R.string.log_redirect) + newUrl);
             return downloadApkInternal(newUrl, fileName);
         }
 
