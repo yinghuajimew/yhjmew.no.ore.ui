@@ -175,6 +175,21 @@ public final class CloudLoginActivity extends Activity {
         web.loadUrl(CloudLoginTargets.url(platform));
     }
 
+    /** 页面加载失败时在底部提示条上说明原因 */
+    private void showLoadError(final String reason) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                bar.setVisibility(android.view.View.GONE);
+                if (tvHint != null) {
+                    tvHint.setText("页面加载失败：" + reason
+                            + "\n检查网络后点右上角刷新，或直接重试。");
+                    tvHint.setTextColor(android.graphics.Color.parseColor("#C0392B"));
+                }
+            }
+        });
+    }
+
     @SuppressWarnings("SetJavaScriptEnabled")
     private void configureWebView() {
         WebSettings ws = web.getSettings();
@@ -182,7 +197,12 @@ public final class CloudLoginActivity extends Activity {
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
-        ws.setSupportMultipleWindows(false);
+        // 允许 window.open。光鸭的「用户协议」是个 <a target=_blank>，
+        // 勾选框旁边的文案点开会走 window.open —— 关掉多窗口后
+        // 这次点击就被吞了，表现就是「协议点不动、所以永远登不进去」。
+        // 新窗口统一在当前 WebView 里打开（见 WebChromeClient）。
+        ws.setSupportMultipleWindows(true);
+        ws.setJavaScriptCanOpenWindowsAutomatically(true);
 
         // ★ 桌面 UA（夸克要带 QuarkPC 标识，见 CloudLoginTargets）
         ws.setUserAgentString(CloudLoginTargets.userAgent(platform));
@@ -236,6 +256,30 @@ public final class CloudLoginActivity extends Activity {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
             }
+
+            /**
+             * 主资源加载失败时给个明确提示。
+             *
+             * <p>之前什么都不显示，页面白着，用户只能猜是网卡了还是登录页
+             * 挂了。子资源失败（图片、埋点）不提示 —— 那些不影响登录。
+             */
+            @Override
+            public void onReceivedError(WebView v, android.webkit.WebResourceRequest req,
+                                        android.webkit.WebResourceError err) {
+                if (req != null && req.isForMainFrame()) {
+                    showLoadError(String.valueOf(err.getDescription()));
+                }
+            }
+
+            @SuppressWarnings("deprecation")
+            @Override
+            public void onReceivedError(WebView v, int errorCode, String description,
+                                        String failingUrl) {
+                // 只有老 API 会走到这里，且只有主文档失败才提示
+                if (failingUrl != null && failingUrl.equals(v.getUrl())) {
+                    showLoadError(description);
+                }
+            }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -247,6 +291,35 @@ public final class CloudLoginActivity extends Activity {
                         && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
+            }
+
+            /**
+             * 页面里的 window.open（比如「用户协议」链接）在当前 WebView 打开，
+             * 不另起窗口 —— 另起窗口的话用户会跑到一个没有「已完成」按钮的
+             * 页面上，回不来。
+             */
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog,
+                                          boolean isUserGesture, android.os.Message resultMsg) {
+                if (resultMsg == null) {
+                    return false;
+                }
+                WebView popup = new WebView(view.getContext());
+                popup.getSettings().setJavaScriptEnabled(true);
+                popup.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        if (url == null) {
+                            return false;
+                        }
+                        // 把弹窗要去的地址交给主 WebView
+                        web.loadUrl(url);
+                        return true;
+                    }
+                });
+                ((WebView.WebViewTransport) resultMsg.obj).setWebView(popup);
+                resultMsg.sendToTarget();
+                return true;
             }
         });
     }

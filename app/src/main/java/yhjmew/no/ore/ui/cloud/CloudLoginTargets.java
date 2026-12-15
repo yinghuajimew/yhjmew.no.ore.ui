@@ -35,7 +35,12 @@ final class CloudLoginTargets {
             case PAN123:
                 return "https://yun.123pan.cn/";
             case GUANGYA:
-                return "https://www.guangyapan.com/#/oauth/login";
+                // 主站首页，不是 #/oauth/login。
+                // 首页才有完整登录框：扫码 / 密码 / 验证码三种都在，
+                // 而 #/oauth/login 是 OAuth 回调页，进去只能填手机号验证码，
+                // 而且「同意用户协议」那个勾选框点不动（它依赖首页的
+                // 上下文），结果就是永远登不进去。
+                return "https://www.guangyapan.com/";
             default:
                 return "about:blank";
         }
