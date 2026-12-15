@@ -41,6 +41,8 @@ public final class ThreadPicker {
     /** 没有上限时用这个值传给 max */
     public static final int UNLIMITED = -1;
     private final OnPick onPick;
+    /** 用来取主题色 —— ContextCompat.getColor 需要 Context */
+    private final Context ctxRef;
     private int current;
 
     public ThreadPicker(Context ctx, LinearLayout container,
