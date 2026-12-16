@@ -432,7 +432,6 @@ public class ApkProcessor {
 
             boolean manifestPatched = false;
             boolean arscPatched = false;
-            boolean packageInfoFound = false;
 
             progressCallback.setIndeterminate(false);
 
@@ -482,18 +481,6 @@ public class ApkProcessor {
                             manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
                     putModifiedEntry(zos, entry, entryName, patchedBytes);
                     arscPatched = true;
-                    continue;
-                }
-
-                if (needClone && entryName.endsWith("package-info.xml")) {
-                    progressCallback.onLog(context.getString(R.string.log_modifying) + entryName + "...");
-                    byte[] originalBytes = ByteStreams.toByteArray(is);
-                    is.close();
-
-                    byte[] patchedBytes =
-                            manifestPatcher.patchPackageInfoXml(originalBytes, oldPkg, targetPkg);
-                    putModifiedEntry(zos, entry, entryName, patchedBytes);
-                    packageInfoFound = true;
                     continue;
                 }
 
@@ -552,9 +539,6 @@ public class ApkProcessor {
                 }
                 if (!arscPatched) {
                     throw new Exception(context.getString(R.string.err_clone_no_arsc) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_split_apk));
-                }
-                if (!packageInfoFound) {
-                    progressCallback.onLog(context.getString(R.string.log_pkginfo_skipped));
                 }
             }
 

@@ -89,20 +89,6 @@ public class PackageDetector {
             Enumeration<? extends ZipEntry> entries = zipFile.entries();
             while (entries.hasMoreElements()) {
                 ZipEntry entry = entries.nextElement();
-                if (entry.getName().endsWith("package-info.xml")) {
-                    InputStream is = zipFile.getInputStream(entry);
-                    byte[] data = ByteStreams.toByteArray(is);
-                    is.close();
-                    try {
-                        String pkg = extractPackageNameFromPackageInfoXml(data);
-                        if (!pkg.isEmpty()) {
-                            return pkg;
-                        }
-                    } catch (Exception e) {
-                        // 继续尝试其他方法
-                    }
-                }
-            }
 
             // 方法 3：从 AndroidManifest.xml 读取
             ZipEntry manifestEntry = zipFile.getEntry("AndroidManifest.xml");
@@ -134,57 +120,6 @@ public class PackageDetector {
         throw new Exception(context.getString(R.string.err_detect_pkg_all));
     }
 
-    /**
-     * 从 package-info.xml 提取包名
-     */
-    private String extractPackageNameFromPackageInfoXml(byte[] data) throws Exception {
-        if (data == null || data.length == 0) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_empty));
-        }
-
-        String text;
-        try {
-            text = new String(data, "UTF-8");
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_utf8) + e.getMessage());
-        }
-
-        int tagIndex = text.indexOf("<package");
-        if (tagIndex == -1) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_tag)
-                    + text.substring(0, Math.min(text.length(), 100)));
-        }
-
-        int nameIndex = text.indexOf("name=", tagIndex);
-        if (nameIndex == -1) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_name));
-        }
-
-        int quoteIndex = nameIndex + 5;
-        while (quoteIndex < text.length() && Character.isWhitespace(text.charAt(quoteIndex))) {
-            quoteIndex++;
-        }
-        if (quoteIndex >= text.length()) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_noquote));
-        }
-
-        char quote = text.charAt(quoteIndex);
-        if (quote != '"' && quote != '\'') {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_expect_quote) + quote + "'");
-        }
-
-        int end = text.indexOf(quote, quoteIndex + 1);
-        if (end == -1) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_unclosed));
-        }
-
-        String result = text.substring(quoteIndex + 1, end).trim();
-        if (result.length() == 0) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_pkg_empty));
-        }
-
-        return result;
-    }
 
     /**
      * 从二进制 AndroidManifest.xml 提取包名

@@ -74,8 +74,6 @@ public class MainActivity extends AppCompatActivity {
     public static final String EXTRA_OPEN_DOWNLOADS = "yhjmew.no.ore.ui.OPEN_DOWNLOADS";
 
     private static final String DEFAULT_PKG_NAME = "com.mojang.minecraftpe";
-    private static final int SO_PKG_MAX_LENGTH = 34;
-
     private int currentPickMode = PICK_MODE_NONE;
 
     private String originalFileName = "minecraft.apk";
@@ -83,7 +81,6 @@ public class MainActivity extends AppCompatActivity {
             Environment.getExternalStorageDirectory().getAbsolutePath() + "/Download";
 
     private String currentDetectedPackageName = DEFAULT_PKG_NAME;
-    private int currentCloneMaxLength = DEFAULT_PKG_NAME.length();
 
     /**
      * 设置弹窗里「自定义签名」按钮的刷新器；弹窗关掉后置空
@@ -402,11 +399,8 @@ public class MainActivity extends AppCompatActivity {
             currentDetectedPackageName = DEFAULT_PKG_NAME;
         }
 
-        currentCloneMaxLength = Math.min(currentDetectedPackageName.length(), SO_PKG_MAX_LENGTH);
 
         printLog(getString(R.string.log_selected_files) + originalFileName);
-        printLog(getString(R.string.log_pkg_detected) + currentDetectedPackageName);
-        printLog(getString(R.string.msg_clone_max_len) + currentCloneMaxLength);
 
         if (pickMode == PICK_MODE_NORMAL) {
             printLog(getString(R.string.log_ready_normal));
@@ -1424,7 +1418,6 @@ public class MainActivity extends AppCompatActivity {
 
     private void showCloneConfigDialog(final Uri apkUri) {
         final String sourcePkg = currentDetectedPackageName;
-        final int maxLength = currentCloneMaxLength;
 
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
@@ -1434,7 +1427,6 @@ public class MainActivity extends AppCompatActivity {
         TextView tvHint = new android.widget.TextView(this);
         tvHint.setText(getString(R.string.log_pkg_detected_nl) + sourcePkg
                 + getString(R.string.msg_ask_enter_pkg)
-                + getString(R.string.msg_max_length) + maxLength
                 + getString(R.string.msg_auto_handles));
         tvHint.setTextColor(android.graphics.Color.parseColor("#333333"));
         tvHint.setTextSize(14f);
@@ -1453,12 +1445,8 @@ public class MainActivity extends AppCompatActivity {
         container.addView(editText);
 
         int initialLen = sourcePkg.length();
-        tvCounter.setText(getString(R.string.msg_word_count) + initialLen + " / " + maxLength);
-        if (initialLen > maxLength) {
-            tvCounter.setTextColor(android.graphics.Color.RED);
-        } else {
-            tvCounter.setTextColor(android.graphics.Color.parseColor("#4CAF50"));
-        }
+        tvCounter.setText(getString(R.string.msg_word_count) + initialLen);
+        tvCounter.setTextColor(android.graphics.Color.parseColor("#4CAF50"));
 
         editText.addTextChangedListener(new android.text.TextWatcher() {
             @Override
@@ -1468,12 +1456,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
                 int len = s.length();
-                tvCounter.setText(getString(R.string.msg_word_count) + len + " / " + maxLength);
-                if (len > maxLength) {
-                    tvCounter.setTextColor(android.graphics.Color.RED);
-                } else {
-                    tvCounter.setTextColor(android.graphics.Color.parseColor("#4CAF50"));
-                }
+                tvCounter.setText(getString(R.string.msg_word_count) + len);
             }
 
             @Override
@@ -1496,11 +1479,6 @@ public class MainActivity extends AppCompatActivity {
 
                     if (newPkg.isEmpty()) {
                         printLog(getString(R.string.err_pkg_empty));
-                        return;
-                    }
-
-                    if (newPkg.length() > maxLength) {
-                        printLog(getString(R.string.err_pkg_too_long) + maxLength + getString(R.string.fmt_characters));
                         return;
                     }
 

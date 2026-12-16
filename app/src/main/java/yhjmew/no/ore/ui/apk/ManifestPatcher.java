@@ -139,31 +139,6 @@ public class ManifestPatcher {
         return result;
     }
 
-    /**
-     * 修改 package-info.xml 中的包名
-     */
-    public byte[] patchPackageInfoXml(byte[] data, String oldPkg, String newPkg) throws Exception {
-        if (data == null || data.length == 0) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_data_empty));
-        }
-
-        String text;
-        try {
-            text = new String(data, "UTF-8");
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_decode) + e.getMessage());
-        }
-
-        if (!text.contains(oldPkg)) {
-            throw new Exception(context.getString(R.string.err_parse_pkginfo_old_pkg) + oldPkg + "\n"
-                    + context.getString(R.string.err_parse_content_len) + text.length() + context.getString(R.string.fmt_characters_nl)
-                    + context.getString(R.string.err_why_file_modified));
-        }
-
-        text = text.replace(oldPkg, newPkg);
-
-        return text.getBytes("UTF-8");
-    }
 
     /**
      * 修改字符串池 chunk

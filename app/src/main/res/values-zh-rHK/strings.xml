@@ -36,7 +36,6 @@
     <string name="msg_save_to">儲存位置:</string>
     <string name="msg_download_paused">已暫停於 </string>
     <string name="msg_download_retrying">連線中斷，正在重試...</string>
-    <string name="btn_show_in_folder">開啟資料夾</string>
     <string name="btn_redownload">重新下載</string>
     <string name="btn_pause">暂停</string>
     <string name="btn_resume">继续</string>
@@ -57,8 +56,6 @@
     <string name="msg_download_threads_hint">用於中轉和直連這類不按連線限速的鏈路。預設 8 條；填 1 表示不分段。</string>
     <string name="hint_download_threads_custom">%1$d-%2$d</string>
     <string name="btn_threads_custom">自訂</string>
-    <string name="log_download_threads">下載執行緒數:</string>
-    <string name="err_threads_range">請輸入 %1$d ~ %2$d 之間的數字</string>
     <string name="title_disclaimer">使用前請先看完</string>
     <string name="msg_disclaimer_body">本工具會拆開、改寫並重新簽章 Minecraft 安裝包，輸出到原包同目錄。開始前請看完下面幾條。\n\n① 先備份\n存檔、材質、光影、附加包、外觀、設定，建議都複製一份到別處。\n\n② 簽章決定能不能直接覆蓋安裝\n換簽章後系統會當成另一個應用，必須先移除原版才能裝，而移除會刪掉應用資料。\n用「共存處理」改成另一個包名，兩個版本就能同時存在，不必移除。\n\n③ 其他\n非官方工具，與 Mojang、微軟無關。因使用本工具造成的存檔損壞、資料遺失、帳號異常或裝置問題，請自行承擔。\n遊戲更新後補丁可能失效，需等待新版本的特徵碼。\n請勿把改過的包當作官方版本分發，或用於商業用途。\n\n點「確定」表示你已閱讀並理解以上內容。</string>
     <string name="msg_disclaimer_countdown">請先閱讀上面的說明，%1$d 秒後才能繼續</string>
@@ -84,27 +81,19 @@
     <string name="err_version_too_old">只支援 Minecraft %1$s 及以上版本</string>
     <string name="err_no_download_link">沒有下載連結</string>
     <string name="err_resume_lookup">獲取版本資訊失敗，無法繼續下載</string>
-    <string name="log_dl_resume_from">從斷點繼續:</string>
     <string name="log_dl_size_found">已確定大小: %1$s</string>
     <string name="log_dl_no_resume">伺服器不支援續傳，重新下載</string>
-    <string name="err_dl_incomplete">下載不完整:</string>
-    <string name="btn_download_later">稍後提醒</string>
-    <string name="btn_remind_later">稍後提醒</string>
     <string name="btn_remind_later_alt">稍後提醒</string>
     <string name="btn_skip_version">跳過此版本</string>
-    <string name="btn_skip_version_alt">跳過此版本</string>
     <string name="btn_update_now">立即更新</string>
-    <string name="btn_check_update">立即檢查更新</string>
     <string name="btn_to_authorize">去授權</string>
     <string name="btn_normal_processing">普通處理</string>
     <string name="btn_coexistence_processing">共存處理</string>
     <string name="btn_about">關於</string>
     <string name="btn_settings">設定</string>
-    <string name="btn_select_so">選擇SO</string>
     <string name="btn_custom_signature">自訂簽章</string>
     <string name="btn_sign_mt_default">預設 MT 簽章</string>
     <string name="btn_sign_zihao_il">zihao_il 簽章</string>
-    <string name="btn_sign_custom_bks">自訂簽章...(僅限 .bks 簽章檔案)</string>
     <string name="btn_language_en">English</string>
     <string name="btn_language_zh_cn">简体中文</string>
     <string name="btn_language_zh_tw">繁體中文（台灣）</string>
@@ -112,41 +101,29 @@
     <string name="btn_language_follow_system">跟隨系統</string>
 
     <!-- ==================== 标题 ==================== -->
-    <string name="title_signature_settings">簽章設定</string>
-    <string name="title_so_settings">SO 設定</string>
     <string name="title_so_selection">SO 類型選擇</string>
     <string name="title_language">語言</string>
     <string name="title_signature_file_selection">簽章檔案選擇：</string>
     <string name="title_custom_signature">自訂簽章配置</string>
     <string name="title_configure_clone_pkg">配置共存包名</string>
-    <string name="title_select_download_source">選擇下載來源:</string>
     <string name="title_app_update_download">應用更新下載</string>
-    <string name="title_force_update">必須更新</string>
-    <string name="title_update_available">發現新版本</string>
     <string name="title_new_version_found">發現新版本:</string>
     <string name="title_new_version_available">🎉 新版本可用</string>
-    <string name="title_there_is_new_version">有新版本:</string>
     <string name="title_must_update">⚠️ 必須更新</string>
-    <string name="title_version_info">📊 版本資訊:</string>
 
     <!-- ==================== 提示与说明 ==================== -->
     <string name="msg_auto_update_off_hint">自動更新已禁用，可在關於中啟用</string>
-    <string name="msg_enable_auto_update">啟用自動更新</string>
     <string name="msg_update_auto">自動下載</string>
     <string name="msg_update_notify_only">僅提醒</string>
     <string name="msg_update_notify_desc">發現新版本時提示，不自動下載</string>
     <string name="msg_update_auto_desc">發現新版本時自動下載並提示安裝</string>
     <string name="msg_update_check_now">檢查</string>
     <string name="title_update_policy">更新方式</string>
-    <string name="msg_update_force_hint">此版本需要更新後才能繼續使用</string>
-    <string name="btn_update_later">稍後</string>
     <string name="msg_update_notification">顯示應用更新下載進度</string>
     <string name="msg_ask_install">更新包已下載完成，是否立即安裝？</string>
     <string name="msg_need_unknown_source">應用需要"安裝未知應用"權限才能安裝更新。
 
 授權後請返回，對話框會自動關閉並開始安裝。</string>
-    <string name="msg_force_update_warning">此版本為強制更新</string>
-    <string name="msg_force_update_body">您當前的版本過低，必須更新才能繼續使用</string>
     <string name="msg_force_update_tag">⚠️ 此版本為強制更新</string>
     <string name="msg_too_old">您當前的版本過低，必須更新才能繼續使用。
 
@@ -171,19 +148,14 @@
     <string name="msg_ask_enter_pkg">
 
 請輸入目標共存包名。</string>
-    <string name="msg_max_length">
-最大長度：</string>
     <string name="msg_auto_handles">
 （會自動處理 SO、AndroidManifest.xml、resources.arsc 與 package-info.xml）</string>
     <string name="msg_check_path">
 請檢查路徑是否正確，或重新選擇簽章檔案。</string>
     <string name="msg_file_maybe_corrupt">
 檔案可能損壞或未正確複製。</string>
-    <string name="msg_clone_max_len">本次共存包名最大長度:</string>
     <string name="msg_word_count">當前字數:</string>
     <string name="msg_custom_sign_saved">✅ 自訂簽章已保存</string>
-    <string name="msg_settings_signature">簽章</string>
-    <string name="msg_settings_so">SO</string>
     <string name="msg_so_standalone">獨立版 SO</string>
     <string name="msg_so_preloader">依賴版 SO</string>
     <string name="msg_so_standalone_desc">獨立版（不需要 libpreloader.so）安卓 11 級以後可用，支援 1.21 及以後版本</string>
@@ -208,7 +180,6 @@
     <string name="log_sign_file_path">簽章檔案路徑:</string>
     <string name="log_sign_file_cached">簽章檔案已緩存:</string>
     <string name="log_path">路徑:</string>
-    <string name="log_pkg_detected">檢測到當前包名:</string>
     <string name="log_pkg_detected_nl">檢測到當前包名：
 </string>
     <string name="log_selected_files">已選擇檔案:</string>
@@ -239,17 +210,14 @@
     <string name="log_injecting_components">正在注入附加核心組件...</string>
     <string name="log_modifying_manifest">正在修改 AndroidManifest.xml 包名...</string>
     <string name="log_modifying_arsc">正在修改 resources.arsc...</string>
-    <string name="log_modifying">正在修改</string>
     <string name="log_mc_in">🎯 在</string>
     <string name="log_mainactivity_found">中找到 MainActivity，正在注入並修正底層指針...</string>
     <string name="log_inject_preloader">已注入 libpreloader.so（依賴模式）</string>
     <string name="log_inject_standalone">已注入獨立版 SO（無依賴模式）</string>
     <string name="log_dex_failed">⚠️ DEX 處理失敗 (</string>
     <string name="log_inject_ok">成功注入:</string>
-    <string name="log_pkginfo_skipped">未發現 package-info.xml，已自動跳過。</string>
     <string name="log_repack_detected">偵測到已打包過的 APK，正在替換舊注入</string>
     <string name="log_repack_skip_inject">MainActivity 已注入過，跳過</string>
-    <string name="log_repack_updating">正在更新元件（SO / DEX）</string>
     <string name="log_reading">讀取/計算中...</string>
     <string name="log_waiting">等待開始...</string>
     <string name="log_output_ready">日誌輸出準備就緒...
@@ -264,25 +232,12 @@
     <string name="log_show_skipped">🔍 手動檢查：顯示已跳過的版本</string>
     <string name="log_is_latest">✅ 當前已是最新版本</string>
     <string name="log_force_update_start">🚀 強制更新：開始下載...</string>
-    <string name="log_got_update_info">獲取更新資訊成功</string>
     <string name="log_version_skipped">⏭️ 已跳過版本</string>
     <string name="log_version_skipped_before">⏭️ 您之前已跳過此版本</string>
     <string name="log_skipped_version">⏭️ 已跳過版本:</string>
     <string name="log_from">✅ 從</string>
     <string name="log_total_sources">📡 共有</string>
-    <string name="log_total_download_sources">🔍 共有</string>
-    <string name="log_try_source">📡 嘗試來源</string>
     <string name="log_source">來源:</string>
-    <string name="log_source_failed">❌ 來源</string>
-    <string name="log_next_source">⏭️ 切換到下一個來源...</string>
-    <string name="log_requesting">🔗 正在請求:</string>
-    <string name="log_response_code">📡 回應碼:</string>
-    <string name="log_redirect">🔄 重定向到:</string>
-    <string name="log_content_type">📄 Content-Type:</string>
-    <string name="log_content_length">📦 Content-Length:</string>
-    <string name="log_actual_read">📦 實際讀取:</string>
-    <string name="log_response_preview">📝 回應預覽 (前 100 字符):</string>
-    <string name="log_utf8_fallback">⚠️ UTF-8 解碼失敗，嘗試 GBK</string>
     <string name="log_downloaded">已下載</string>
     <string name="log_cleaned_old_apk">已清理殘留安裝包: </string>
     <string name="title_pending_install">已下載的更新</string>
@@ -291,7 +246,6 @@
     <string name="log_pending_apk_same">已下載的安裝包版本已安裝，下次啟動時清理: </string>
     <string name="log_downloading">正在下載</string>
     <string name="log_downloading_update">正在下載更新</string>
-    <string name="log_download_complete">下載完成</string>
     <string name="log_download_done">✅ 下載完成</string>
     <string name="log_download_ok">下載成功！</string>
     <string name="log_smart_download_start">🚀 開始智能下載...</string>
@@ -301,10 +255,7 @@
     <string name="log_download_elapsed">下載... (回應時間:</string>
     <string name="log_switching_source">⚠️ 正在切換到備用下載來源...</string>
     <string name="log_source_available">可用 (回應:</string>
-    <string name="log_try_alt">，嘗試備用方式...</string>
     <string name="log_force_update">⚠️ 觸發強制更新</string>
-    <string name="log_below_min_version">低於最低版本:</string>
-    <string name="log_force_update_flag">強制更新:</string>
 
     <!-- ==================== 错误与诊断 ==================== -->
     <string name="err_generic">❌ 發生錯誤:</string>
@@ -353,7 +304,6 @@
 </string>
     <string name="err_cache_size_0">[簽章緩存] 緩存後檔案大小為0字節，可能來源檔案為空。</string>
     <string name="err_pkg_empty">❌ 包名不能為空。</string>
-    <string name="err_pkg_too_long">❌ 包名過長：本次最大允許</string>
     <string name="err_pkg_illegal">❌ 包名格式不合法，請檢查後重新輸入。</string>
     <string name="err_clone_pkg_same">❌ 目標共存包名不能與當前包名相同。</string>
     <string name="err_read_apk_pkg">❌ 無法讀取當前 APK 包名，無法進入共存模式。</string>
@@ -367,9 +317,7 @@
     <string name="err_not_json">返回內容不是 JSON 格式，開頭:</string>
     <string name="err_404">檔案不存在 (404)</string>
     <string name="err_403">訪問被拒絕 (403)</string>
-    <string name="err_download_server">下載失敗，伺服器返回:</string>
     <string name="err_download_failed">下載失敗:</string>
-    <string name="err_download_failed_alt">下載失敗:</string>
     <string name="err_download_size_0">下載的檔案大小為 0</string>
     <string name="err_download_incomplete">下載不完整，預期</string>
     <string name="err_server_response">返回錯誤:</string>
@@ -384,7 +332,6 @@
     <string name="err_why_apk_structure">可能原因: APK 結構損壞，或檔案名非標準。</string>
     <string name="err_why_split_apk">可能原因: APK 為 split APK (無獨立 resources.arsc)，或結構非標準。</string>
     <string name="err_why_file_gone">可能原因: 檔案已被刪除、移動，或權限不足。</string>
-    <string name="err_why_file_modified">可能原因: 該檔案已被修改過，或包名格式與預期不同。</string>
     <string name="err_why_keystore">可能原因: KeyStore 密碼錯誤，或檔案格式不匹配。
 </string>
     <string name="err_why_alias">可能原因: 別名密碼錯誤，或別名不存在。
@@ -392,9 +339,6 @@
     <string name="err_why_arsc_pkg">可能原因: ARSC 中的包名與 Manifest 不一致，或該檔案結構非標準。</string>
     <string name="err_why_apk_pkg">可能原因: 該 APK 的包名與檢測到的包名不一致，或 Manifest 結構非標準。</string>
     <string name="err_detect_tmp_missing">[檢測] APK 臨時檔案不存在:</string>
-    <string name="err_detect_archive">[檢測] PackageArchiveInfo 讀取失敗:</string>
-    <string name="err_detect_pkginfo">[檢測] package-info.xml 解析失敗:</string>
-    <string name="err_detect_manifest">[檢測] 二進制 Manifest 解析失敗:</string>
     <string name="err_detect_zip">[檢測] 無法打開 APK 作為 Zip:</string>
     <string name="err_detect_pkg_all">[檢測] 所有方式均無法讀取包名: PackageArchiveInfo、package-info.xml、二進制Manifest 均失敗。</string>
     <string name="err_parse_chunk_size">個 chunk 大小異常:</string>
@@ -403,7 +347,6 @@
     <string name="err_parse_expect_0003">，期望 0x0003)。</string>
     <string name="err_parse_expect_0002">，期望: 0x0002)。</string>
     <string name="err_parse_expect_0x0003">，期望: 0x0003)。</string>
-    <string name="err_parse_content_len">檔案內容長度:</string>
     <string name="err_parse_file_size">檔案大小:</string>
     <string name="err_parse_looking_for">待尋找:</string>
     <string name="err_parse_raw_value_index">rawValueIndex:</string>
@@ -443,18 +386,6 @@
     <string name="err_parse_arsc_invalid">[ARSC] resources.arsc 不是有效的資來源表檔案 (頭部類型碼: 0x</string>
     <string name="err_parse_arsc_clone_len">[ARSC] 共存包名長度(</string>
     <string name="err_parse_arsc_pkg_missing">[ARSC] resources.arsc 中未找到包名為 "</string>
-    <string name="err_parse_pkginfo_empty">[PackageInfo解析] 數據為空。</string>
-    <string name="err_parse_pkginfo_utf8">[PackageInfo解析] UTF-8 解碼失敗:</string>
-    <string name="err_parse_pkginfo_tag">[PackageInfo解析] 未找到 package 標籤。
-檔案前100字符:</string>
-    <string name="err_parse_pkginfo_name">[PackageInfo解析] package 標籤中未找到 name= 屬性。</string>
-    <string name="err_parse_pkginfo_noquote">[PackageInfo解析] name= 後無引號，檔案可能截斷。</string>
-    <string name="err_parse_pkginfo_expect_quote">[PackageInfo解析] name= 後期望引號，實際為:</string>
-    <string name="err_parse_pkginfo_unclosed">[PackageInfo解析] 屬性值引號未閉合，檔案可能截斷。</string>
-    <string name="err_parse_pkginfo_pkg_empty">[PackageInfo解析] 提取到的包名為空。</string>
-    <string name="err_parse_pkginfo_data_empty">[PackageInfo] package-info.xml 數據為空，無法處理。</string>
-    <string name="err_parse_pkginfo_decode">[PackageInfo] 無法以 UTF-8 解碼 package-info.xml:</string>
-    <string name="err_parse_pkginfo_old_pkg">[PackageInfo] package-info.xml 中未找到舊包名:</string>
     <string name="err_parse_pool_zero">[StringPool] 字符串數量為0，無法替換。</string>
     <string name="err_parse_pool_nospace">[StringPool] 替換失敗，空間不足:
 </string>
@@ -475,13 +406,10 @@
 
     <!-- ==================== 拼接片段 ==================== -->
     <string name="fmt_unit_pieces">個</string>
-    <string name="fmt_characters">個字符。</string>
     <string name="fmt_bytes">字節</string>
     <string name="fmt_bytes_nl">字節
 </string>
     <string name="fmt_bytes_actual">字節，實際</string>
-    <string name="fmt_characters_nl">字符
-</string>
     <string name="fmt_string_index">字符串#</string>
     <string name="fmt_offset_hex">(偏移: 0x</string>
     <string name="fmt_length_open">" (長度</string>
@@ -497,11 +425,9 @@
     <string name="fmt_exceeds_orig_len">)超過原包名長度(</string>
     <string name="fmt_target">目標:</string>
     <string name="fmt_sources_available">個下載來源可用</string>
-    <string name="fmt_update_sources">個更新來源</string>
     <string name="fmt_current_version">當前版本:</string>
     <string name="fmt_min_version">最低版本:</string>
     <string name="fmt_latest_version">最新版本:</string>
-    <string name="fmt_min_version_short">最低版本</string>
     <string name="fmt_file">📦 檔案:</string>
     <string name="title_cloud_threads">網盤下載分片數</string>
     <string name="msg_cloud_threads_hint">單一檔案，用於夸克 / UC / 光鴨 / 123 等網盤。這些 CDN 對單一連線限速很兇，段數越多越快。預設 128，不設上限；填 1 等於不分片。</string>
@@ -535,7 +461,6 @@
     <string name="msg_download_resumed">繼續下載 %1$s</string>
     <string name="msg_download_background">%1$s 轉到背景繼續</string>
     <string name="msg_download_cancelled">已取消 %1$s</string>
-    <string name="msg_download_cancelling">正在取消…</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">完成</string>
     <string name="err_no_mirror_hint">這個版本在版本源裡還沒有任何可用鏡像（網盤分享 / 中轉 / 直連）。等上游補上連結後再試。</string>

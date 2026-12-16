@@ -36,7 +36,6 @@
     <string name="msg_save_to">Saved to:</string>
     <string name="msg_download_paused">Paused at </string>
     <string name="msg_download_retrying">Connection lost, retrying...</string>
-    <string name="btn_show_in_folder">Open folder</string>
     <string name="btn_redownload">Redownload</string>
     <string name="btn_pause">Pause</string>
     <string name="btn_resume">Resume</string>
@@ -57,8 +56,6 @@
     <string name="msg_download_threads_hint">More connections is not always faster — the mirror throttles. 4 is the default; 1 disables splitting.</string>
     <string name="hint_download_threads_custom">%1$d-%2$d</string>
     <string name="btn_threads_custom">Custom</string>
-    <string name="log_download_threads">Download threads: </string>
-    <string name="err_threads_range">Please enter a number between %1$d and %2$d</string>
     <string name="title_disclaimer">Before you continue</string>
     <string name="msg_disclaimer_body">This tool unpacks, rewrites and re-signs a Minecraft package, and writes the result next to the original file. Please read the following first.\n\n1. Back up first\nWorlds, resource packs, shaders, add-ons, skins and settings: copy them somewhere else.\n\n2. The signature decides whether you can install over the top\nChange the signature and Android treats it as a different app: you must uninstall the original, and uninstalling deletes app data.\nUse Coexistence processing instead — it renames the package so both builds can live side by side.\n\n3. Everything else\nUnofficial tool, not affiliated with Mojang or Microsoft. Corrupted worlds, lost data, account issues or device problems caused by using it are your own responsibility.\nAfter a game update the patch may stop working until a matching signature ships.\nDo not redistribute the patched package as an official build or sell it.\n\nTapping OK means you have read and understood the above.</string>
     <string name="msg_disclaimer_countdown">Please read the notice above. You can continue in %1$d s</string>
@@ -84,27 +81,19 @@
     <string name="err_version_too_old">Only Minecraft %1$s and above are supported</string>
     <string name="err_no_download_link">No download link</string>
     <string name="err_resume_lookup">Could not fetch version info, cannot resume</string>
-    <string name="log_dl_resume_from">Resuming from </string>
     <string name="log_dl_size_found">Found size: %1$s</string>
     <string name="log_dl_no_resume">Server does not support resume, restarting</string>
-    <string name="err_dl_incomplete">Incomplete download: </string>
-    <string name="btn_download_later">Reminder later</string>
-    <string name="btn_remind_later">Reminder</string>
     <string name="btn_remind_later_alt">Reminder later</string>
     <string name="btn_skip_version">Skip this version</string>
-    <string name="btn_skip_version_alt">Skip this version</string>
     <string name="btn_update_now">Update Now</string>
-    <string name="btn_check_update">Check for updates now</string>
     <string name="btn_to_authorize">De-authorize</string>
     <string name="btn_normal_processing">Normal processing</string>
     <string name="btn_coexistence_processing">Coexistence processing</string>
     <string name="btn_about">About</string>
     <string name="btn_settings">Settings</string>
-    <string name="btn_select_so">Select SO</string>
     <string name="btn_custom_signature">Custom signature</string>
     <string name="btn_sign_mt_default">Default MT signature</string>
     <string name="btn_sign_zihao_il">zihao_il signature</string>
-    <string name="btn_sign_custom_bks">Custom signature...(.bks signature files only)</string>
     <string name="btn_language_en">English</string>
     <string name="btn_language_zh_cn">简体中文</string>
     <string name="btn_language_zh_tw">繁體中文（台灣）</string>
@@ -112,39 +101,27 @@
     <string name="btn_language_follow_system">Follow system</string>
 
     <!-- ==================== 标题 ==================== -->
-    <string name="title_signature_settings">Signature settings</string>
-    <string name="title_so_settings">SO Setting</string>
     <string name="title_so_selection">SO Type Selection</string>
     <string name="title_language">Language</string>
     <string name="title_signature_file_selection">Signature file selection:</string>
     <string name="title_custom_signature">Custom signature configuration</string>
     <string name="title_configure_clone_pkg">Configure coexistence package name</string>
-    <string name="title_select_download_source">Select download source.</string>
     <string name="title_app_update_download">App Update Download</string>
-    <string name="title_force_update">Must update</string>
-    <string name="title_update_available">New version found</string>
     <string name="title_new_version_found">New version found.</string>
     <string name="title_new_version_available">🎉 New version available</string>
-    <string name="title_there_is_new_version">  There\'s a new version: </string>
     <string name="title_must_update">⚠️ Must update</string>
-    <string name="title_version_info">📊 Version Information:</string>
 
     <!-- ==================== 提示与说明 ==================== -->
     <string name="msg_auto_update_off_hint">Automatic updates are disabled and can be enabled in "About".</string>
-    <string name="msg_enable_auto_update">Enabling Automatic Updates</string>
     <string name="msg_update_auto">Auto download</string>
     <string name="msg_update_notify_only">Notify only</string>
     <string name="msg_update_notify_desc">Show a reminder when a new version is out</string>
     <string name="msg_update_auto_desc">Download and prompt to install automatically</string>
     <string name="msg_update_check_now">Check now</string>
     <string name="title_update_policy">Update policy</string>
-    <string name="msg_update_force_hint">This build requires a newer version</string>
-    <string name="btn_update_later">Later</string>
     <string name="msg_update_notification">Show app update download progress</string>
     <string name="msg_ask_install">The update package has been downloaded, do you want to install it now?</string>
     <string name="msg_need_unknown_source">The app requires \"Install unknown apps\" permission to install updates. \n\nPlease return after authorization, the dialog box will automatically close and the installation will begin.</string>
-    <string name="msg_force_update_warning">This is a mandatory update</string>
-    <string name="msg_force_update_body">Your current version is too low and you must update it to continue using it.</string>
     <string name="msg_force_update_tag">⚠️ This version is a mandatory update</string>
     <string name="msg_too_old">Your current version is too low and must be updated for continued use. \n\n</string>
     <string name="msg_no_update_note">No update available at this time</string>
@@ -165,15 +142,11 @@
     <string name="msg_ask_alias_check">Please make sure the alias is spelled correctly or check which aliases are included in the signature file.</string>
     <string name="msg_ask_continue_pkg">Please continue to enter the target coexistence package name...</string>
     <string name="msg_ask_enter_pkg">\n\nPlease enter the target coexistence package name.</string>
-    <string name="msg_max_length">\nMaximum length:</string>
     <string name="msg_auto_handles">\n(SO, AndroidManifest.xml, resources.arsc and package-info.xml will be processed automatically)</string>
     <string name="msg_check_path">\nPlease check whether the path is correct, or reselect the signature file.</string>
     <string name="msg_file_maybe_corrupt">\nThe file may be corrupted or copied incorrectly.</string>
-    <string name="msg_clone_max_len">The maximum length of this coexistence package name is:</string>
     <string name="msg_word_count">Current word count:</string>
     <string name="msg_custom_sign_saved">✅ Custom signature saved</string>
-    <string name="msg_settings_signature">Signature</string>
-    <string name="msg_settings_so">SO</string>
     <string name="msg_so_standalone">Standalone SO</string>
     <string name="msg_so_preloader">Dependent Version SO</string>
     <string name="msg_so_standalone_desc">Standalone version (does not require libpreloader.so) available for Android 11 and later, supports 1.21 and later versions</string>
@@ -197,7 +170,6 @@
     <string name="log_sign_file_path">Signature file path:</string>
     <string name="log_sign_file_cached">Signature file cached:</string>
     <string name="log_path">path:</string>
-    <string name="log_pkg_detected">Current package name detected:</string>
     <string name="log_pkg_detected_nl">Current package name detected:\n</string>
     <string name="log_selected_files">Selected files:</string>
     <string name="log_ready_normal">Ready to start normal processing...</string>
@@ -226,17 +198,14 @@
     <string name="log_injecting_components">Injecting additional core components...</string>
     <string name="log_modifying_manifest">Modifying AndroidManifest.xml package name...</string>
     <string name="log_modifying_arsc">Modifying resources.arsc...</string>
-    <string name="log_modifying">Modifying</string>
     <string name="log_mc_in">🎯 in</string>
     <string name="log_mainactivity_found">MainActivity is found, injecting and correcting the underlying pointer...</string>
     <string name="log_inject_preloader">Injected libpreloader.so (dependency model)</string>
     <string name="log_inject_standalone">Injected standalone SO (no dependency model)</string>
     <string name="log_dex_failed">⚠️ DEX processing failed (</string>
     <string name="log_inject_ok">Successful injection:</string>
-    <string name="log_pkginfo_skipped">package-info.xml not found, automatically skipped.</string>
     <string name="log_repack_detected">Re-pack detected, replacing old injection</string>
     <string name="log_repack_skip_inject">MainActivity already injected, skipped</string>
-    <string name="log_repack_updating">Updating injected components (SO / DEX)</string>
     <string name="log_reading">Reading/calculating...</string>
     <string name="log_waiting">The wait begins...</string>
     <string name="log_output_ready">Log output ready...\n</string>
@@ -250,25 +219,12 @@
     <string name="log_show_skipped">🔍 Manual check: show skipped versions</string>
     <string name="log_is_latest">✅ Currently up-to-date</string>
     <string name="log_force_update_start">🚀 Mandatory update: Start download...</string>
-    <string name="log_got_update_info"> Getting update information succeeded</string>
     <string name="log_version_skipped">⏭️ Skipped version</string>
     <string name="log_version_skipped_before">⏭️ You have skipped this version before</string>
     <string name="log_skipped_version">⏭️ Skipped version.</string>
     <string name="log_from">✅ From</string>
     <string name="log_total_sources">📡 Total</string>
-    <string name="log_total_download_sources">🔍 Total</string>
-    <string name="log_try_source">📡 Try the source</string>
     <string name="log_source">source:</string>
-    <string name="log_source_failed">❌ Source</string>
-    <string name="log_next_source">⏭️ Switching to the next source...</string>
-    <string name="log_requesting">🔗 Requesting.</string>
-    <string name="log_response_code">📡 Response code.</string>
-    <string name="log_redirect">🔄 Redirecting to.</string>
-    <string name="log_content_type">📄 Content-Type.</string>
-    <string name="log_content_length">📦 Content-Length.</string>
-    <string name="log_actual_read">📦 Actually reads.</string>
-    <string name="log_response_preview">📝 Response preview (first 100 characters).</string>
-    <string name="log_utf8_fallback">⚠️ UTF-8 decoding failed, tried GBK</string>
     <string name="log_downloaded">Downloaded</string>
     <string name="log_cleaned_old_apk">Removed leftover installer: </string>
     <string name="title_pending_install">Downloaded update</string>
@@ -277,7 +233,6 @@
     <string name="log_pending_apk_same">Downloaded installer already installed, will be cleaned next launch: </string>
     <string name="log_downloading">Downloading</string>
     <string name="log_downloading_update">Downloading update</string>
-    <string name="log_download_complete">Download completed</string>
     <string name="log_download_done">✅ Download complete</string>
     <string name="log_download_ok"> Downloaded successfully!</string>
     <string name="log_smart_download_start">🚀 Start smart download...</string>
@@ -287,10 +242,7 @@
     <string name="log_download_elapsed"> Downloading... (Response time.</string>
     <string name="log_switching_source">⚠️ Switching to alternate download source...</string>
     <string name="log_source_available"> Available (Response.</string>
-    <string name="log_try_alt">, try an alternative...</string>
     <string name="log_force_update">⚠️ Trigger a forced update</string>
-    <string name="log_below_min_version">  Lower than the minimum version: </string>
-    <string name="log_force_update_flag">  Force Update: </string>
 
     <!-- ==================== 错误与诊断 ==================== -->
     <string name="err_generic">❌ An error occurred:</string>
@@ -333,7 +285,6 @@
     <string name="err_cache_copy">[Signature Cache] Error copying signature file to cache\n</string>
     <string name="err_cache_size_0">[Signature cache] The file size after caching is 0 bytes, and the source file may be empty.</string>
     <string name="err_pkg_empty">❌ The package name cannot be empty.</string>
-    <string name="err_pkg_too_long">❌ The package name is too long: the maximum allowed this time</string>
     <string name="err_pkg_illegal">❌ The package name format is illegal, please check and re-enter.</string>
     <string name="err_clone_pkg_same">❌ The target coexistence package name cannot be the same as the current package name.</string>
     <string name="err_read_apk_pkg">❌ Unable to read the current APK package name and enter coexistence mode.</string>
@@ -347,9 +298,7 @@
     <string name="err_not_json">Returned content is not in JSON format, starts with.</string>
     <string name="err_404">File does not exist (404)</string>
     <string name="err_403">Access denied (403)</string>
-    <string name="err_download_server">Download failed, server returned:</string>
     <string name="err_download_failed">Download Failed.</string>
-    <string name="err_download_failed_alt"> Download Failed.</string>
     <string name="err_download_size_0">Downloaded file size is 0</string>
     <string name="err_download_incomplete">Incomplete download, expected</string>
     <string name="err_server_response"> Returned error.</string>
@@ -362,15 +311,11 @@
     <string name="err_why_apk_structure">Possible reasons: The APK structure is damaged, or the file name is non-standard.</string>
     <string name="err_why_split_apk">Possible reasons: The APK is a split APK (no independent resources.arsc), or the structure is non-standard.</string>
     <string name="err_why_file_gone">Possible reasons: The file has been deleted, moved, or has insufficient permissions.</string>
-    <string name="err_why_file_modified">Possible reasons: The file has been modified, or the package name format is different from expected.</string>
     <string name="err_why_keystore">Possible reasons: The KeyStore password is wrong, or the file format does not match. \n</string>
     <string name="err_why_alias">Possible reasons: The alias password is wrong, or the alias does not exist. \n</string>
     <string name="err_why_arsc_pkg">Possible reasons: The package name in ARSC is inconsistent with the Manifest, or the file structure is non-standard.</string>
     <string name="err_why_apk_pkg">Possible reasons: The package name of the APK is inconsistent with the detected package name, or the manifest structure is non-standard.</string>
     <string name="err_detect_tmp_missing">[Detection] APK temporary file does not exist:</string>
-    <string name="err_detect_archive">[Detection] PackageArchiveInfo reading failed:</string>
-    <string name="err_detect_pkginfo">[Detection] Package-info.xml parsing failed:</string>
-    <string name="err_detect_manifest">[Detection] Binary Manifest parsing failed:</string>
     <string name="err_detect_zip">[Detection] Unable to open APK as Zip:</string>
     <string name="err_detect_pkg_all">[Detection] The package name cannot be read in all ways: PackageArchiveInfo, package-info.xml, and binary Manifest all fail.</string>
     <string name="err_parse_chunk_size">Abnormal chunk size:</string>
@@ -379,7 +324,6 @@
     <string name="err_parse_expect_0003">, expecting 0x0003).</string>
     <string name="err_parse_expect_0002">, Expected: 0x0002).</string>
     <string name="err_parse_expect_0x0003">, Expected: 0x0003).</string>
-    <string name="err_parse_content_len">File content length:</string>
     <string name="err_parse_file_size">File size:</string>
     <string name="err_parse_looking_for">Looking for:</string>
     <string name="err_parse_raw_value_index">rawValueIndex:</string>
@@ -415,17 +359,6 @@
     <string name="err_parse_arsc_invalid">[ARSC] resources.arsc is not a valid resource table file (Header type code: 0x</string>
     <string name="err_parse_arsc_clone_len">[ARSC] Coexistence package name length (</string>
     <string name="err_parse_arsc_pkg_missing">[ARSC] Package name \" not found in resources.arsc</string>
-    <string name="err_parse_pkginfo_empty">[PackageInfo parsing] The data is empty.</string>
-    <string name="err_parse_pkginfo_utf8">[PackageInfo parsing] UTF-8 decoding failed:</string>
-    <string name="err_parse_pkginfo_tag">[PackageInfo parsing] package tag not found. \nThe first 100 characters of the file:</string>
-    <string name="err_parse_pkginfo_name">[PackageInfo parsing] The name= attribute was not found in the package tag.</string>
-    <string name="err_parse_pkginfo_noquote">[PackageInfo analysis] There is no quotation mark after name=, and the file may be truncated.</string>
-    <string name="err_parse_pkginfo_expect_quote">[PackageInfo parsing] Quotation marks are expected after name=, but the actual value is:</string>
-    <string name="err_parse_pkginfo_unclosed">[PackageInfo analysis] The attribute value quotation marks are not closed, and the file may be truncated.</string>
-    <string name="err_parse_pkginfo_pkg_empty">[PackageInfo analysis] The extracted package name is empty.</string>
-    <string name="err_parse_pkginfo_data_empty">[PackageInfo] package-info.xml data is empty and cannot be processed.</string>
-    <string name="err_parse_pkginfo_decode">[PackageInfo] Unable to decode package-info.xml in UTF-8:</string>
-    <string name="err_parse_pkginfo_old_pkg">[PackageInfo] Old package name not found in package-info.xml:</string>
     <string name="err_parse_pool_zero">[StringPool] The number of strings is 0 and cannot be replaced.</string>
     <string name="err_parse_pool_nospace">[StringPool] replacement failed, insufficient space:\n</string>
     <string name="err_parse_pool_read">[StringPool] When reading a string, there is</string>
@@ -443,11 +376,9 @@
 
     <!-- ==================== 拼接片段 ==================== -->
     <string name="fmt_unit_pieces">indivual</string>
-    <string name="fmt_characters">characters.</string>
     <string name="fmt_bytes"> Bytes</string>
     <string name="fmt_bytes_nl">Bytes\n</string>
     <string name="fmt_bytes_actual"> Bytes, actual</string>
-    <string name="fmt_characters_nl">Character\n</string>
     <string name="fmt_string_index">String#</string>
     <string name="fmt_offset_hex">(Offset: 0x</string>
     <string name="fmt_length_open">\" (length</string>
@@ -460,11 +391,9 @@
     <string name="fmt_exceeds_orig_len">) exceeds the length of the original package name (</string>
     <string name="fmt_target">Target:</string>
     <string name="fmt_sources_available"> download sources available</string>
-    <string name="fmt_update_sources"> update sources</string>
     <string name="fmt_current_version">Current version.</string>
     <string name="fmt_min_version">Minimum Version:</string>
     <string name="fmt_latest_version">Latest version:</string>
-    <string name="fmt_min_version_short">Minimum version</string>
     <string name="fmt_file">📦 File.</string>
     <string name="title_cloud_threads">Cloud download threads</string>
     <string name="msg_cloud_threads_hint">Per file, for Quark / UC / Guangya / 123. These CDNs throttle each connection hard, so more segments means more speed. Default 128, no upper limit; 1 disables splitting.</string>
@@ -498,7 +427,6 @@
     <string name="msg_download_resumed">Resumed %1$s</string>
     <string name="msg_download_background">%1$s continues in background</string>
     <string name="msg_download_cancelled">Cancelled %1$s</string>
-    <string name="msg_download_cancelling">Cancelling…</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">Done</string>
     <string name="err_no_mirror_hint">No mirror is available for this version yet (cloud share / relay / direct link). Try again once the upstream source adds one.</string>
