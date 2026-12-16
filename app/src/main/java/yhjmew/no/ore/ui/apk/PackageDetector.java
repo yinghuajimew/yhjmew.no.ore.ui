@@ -17,7 +17,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -81,14 +80,10 @@ public class PackageDetector {
             // 失败则尝试其他方法
         }
 
-        // 方法 2 和 3：从 ZIP 中读取
+        // 方法 2：从二进制 AndroidManifest.xml 读取
         ZipFile zipFile = null;
         try {
             zipFile = new ZipFile(apkFile);
-
-            Enumeration<? extends ZipEntry> entries = zipFile.entries();
-            while (entries.hasMoreElements()) {
-                ZipEntry entry = entries.nextElement();
 
             // 方法 3：从 AndroidManifest.xml 读取
             ZipEntry manifestEntry = zipFile.getEntry("AndroidManifest.xml");
