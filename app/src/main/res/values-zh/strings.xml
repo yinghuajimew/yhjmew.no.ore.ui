@@ -142,7 +142,7 @@
     <string name="msg_ask_alias_check">请确认别名拼写正确，或检查签名文件中包含哪些别名。</string>
     <string name="msg_ask_continue_pkg">请继续输入目标共存包名...</string>
     <string name="msg_ask_enter_pkg">\n\n请输入目标共存包名。</string>
-    <string name="msg_auto_handles">\n（会自动处理 SO、AndroidManifest.xml、resources.arsc 与 package-info.xml）</string>
+    <string name="msg_auto_handles">\n（会自动处理 SO、AndroidManifest.xml 与 resources.arsc）</string>
     <string name="msg_check_path">\n请检查路径是否正确，或重新选择签名文件。</string>
     <string name="msg_file_maybe_corrupt">\n文件可能损坏或未正确复制。</string>
     <string name="msg_word_count">当前字数: </string>
@@ -317,7 +317,7 @@
     <string name="err_why_apk_pkg">可能原因: 该 APK 的包名与检测到的包名不一致，或 Manifest 结构非标准。</string>
     <string name="err_detect_tmp_missing">[检测] APK 临时文件不存在: </string>
     <string name="err_detect_zip">[检测] 无法打开 APK 作为 Zip: </string>
-    <string name="err_detect_pkg_all">[检测] 所有方式均无法读取包名: PackageArchiveInfo、package-info.xml、二进制Manifest 均失败。</string>
+    <string name="err_detect_pkg_all">[检测] 无法读取包名: PackageArchiveInfo 与二进制 Manifest 均失败。</string>
     <string name="err_parse_chunk_size">个 chunk 大小异常: </string>
     <string name="err_parse_not_axml"> 字节)，不可能是有效 AXML。</string>
     <string name="err_parse_out_of_bounds">数据越界。</string>

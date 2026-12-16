@@ -149,7 +149,7 @@
 
 請輸入目標共存包名。</string>
     <string name="msg_auto_handles">
-（會自動處理 SO、AndroidManifest.xml、resources.arsc 與 package-info.xml）</string>
+（會自動處理 SO、AndroidManifest.xml 與 resources.arsc）</string>
     <string name="msg_check_path">
 請檢查路徑是否正確，或重新選擇簽章檔案。</string>
     <string name="msg_file_maybe_corrupt">
@@ -340,7 +340,7 @@
     <string name="err_why_apk_pkg">可能原因: 該 APK 的包名與檢測到的包名不一致，或 Manifest 結構非標準。</string>
     <string name="err_detect_tmp_missing">[檢測] APK 臨時檔案不存在:</string>
     <string name="err_detect_zip">[檢測] 無法打開 APK 作為 Zip:</string>
-    <string name="err_detect_pkg_all">[檢測] 所有方式均無法讀取包名: PackageArchiveInfo、package-info.xml、二進制Manifest 均失敗。</string>
+    <string name="err_detect_pkg_all">[檢測] 無法讀取包名: PackageArchiveInfo 與二進制 Manifest 均失敗。</string>
     <string name="err_parse_chunk_size">個 chunk 大小異常:</string>
     <string name="err_parse_not_axml">字節)，不可能是有效 AXML。</string>
     <string name="err_parse_out_of_bounds">數據越界。</string>

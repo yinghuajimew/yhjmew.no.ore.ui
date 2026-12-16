@@ -142,7 +142,7 @@
     <string name="msg_ask_alias_check">Please make sure the alias is spelled correctly or check which aliases are included in the signature file.</string>
     <string name="msg_ask_continue_pkg">Please continue to enter the target coexistence package name...</string>
     <string name="msg_ask_enter_pkg">\n\nPlease enter the target coexistence package name.</string>
-    <string name="msg_auto_handles">\n(SO, AndroidManifest.xml, resources.arsc and package-info.xml will be processed automatically)</string>
+    <string name="msg_auto_handles">\n(SO, AndroidManifest.xml and resources.arsc will be processed automatically)</string>
     <string name="msg_check_path">\nPlease check whether the path is correct, or reselect the signature file.</string>
     <string name="msg_file_maybe_corrupt">\nThe file may be corrupted or copied incorrectly.</string>
     <string name="msg_word_count">Current word count:</string>
@@ -317,7 +317,7 @@
     <string name="err_why_apk_pkg">Possible reasons: The package name of the APK is inconsistent with the detected package name, or the manifest structure is non-standard.</string>
     <string name="err_detect_tmp_missing">[Detection] APK temporary file does not exist:</string>
     <string name="err_detect_zip">[Detection] Unable to open APK as Zip:</string>
-    <string name="err_detect_pkg_all">[Detection] The package name cannot be read in all ways: PackageArchiveInfo, package-info.xml, and binary Manifest all fail.</string>
+    <string name="err_detect_pkg_all">[Detection] The package name could not be read: both PackageArchiveInfo and the binary Manifest failed.</string>
     <string name="err_parse_chunk_size">Abnormal chunk size:</string>
     <string name="err_parse_not_axml">bytes), cannot be valid AXML.</string>
     <string name="err_parse_out_of_bounds">Data out of bounds.</string>
