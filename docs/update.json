@@ -1,27 +1,32 @@
 {
-  "version": "2.6",
-  "versionCode": 17,
+  "version": "2.7",
+  "versionCode": 18,
   "forceUpdate": false,
   "minVersion": "2.4",
   "changelog": {
-    "zh": "2.6:\n1. 修钩子在启动阶段被误判失败：以前钩上之后 10 秒内没等到游戏调用就拆掉、换下一条特征码，而这个函数要等进到某个界面才调一次，拆装瞬间正好错过，表现成「所有特征码都失效」。现在装上就保留\n2. 新增 5 参 detour，支持 Minecraft 1.26.70\n3. 特征码补到 10 条，覆盖 1.21.90 ~ 1.26.70\n4. 依赖版同步上游，同样支持 1.26.70\n5. 内置 SO 更新为本次构建（独立版 1,288,456 B / 依赖版 530,568 B）",
-    "en": "2.6:\n1. Fixed the hook being given up during startup: it used to be detached if the game did not call it within 10 seconds, then the next signature was tried. The function is only called after you reach a certain screen, so tearing it down missed the call and looked like \"every signature failed\". It now stays attached\n2. Added a 5-argument detour for Minecraft 1.26.70\n3. Signature list expanded to 10 entries, covering 1.21.90 ~ 1.26.70\n4. The dependency build is synced with upstream and supports 1.26.70 as well\n5. Bundled SOs updated to this build (standalone 1,288,456 B / dependency 530,568 B)"
+    "zh": "2.7:\n1. 依赖版一启动就崩溃的问题已修复：preloader 换成自己构建的静态链接版（1.99M，比原来还小），不再和游戏自带的 libc++_shared.so 混用分配器\n2. 两个 SO 都支持跨路径读取配置：修改版把游戏数据放到 /games/com.mojang，原版在 Android/data，现在按 config.json 的修改时间取最新那份，两边自动同步\n3. 新增夜间模式：设置里可选跟随系统 / 浅色 / 深色，深色下界面颜色全部跟随主题，不再出现深色背景配白色按钮\n4. 网盘相关功能（网盘账号、网盘分片数、下载来源里的夸克 / UC）只在中文界面显示，英文界面隐藏\n5. 移除光鸭云盘：网页端非会员下载有大小限制（code=254），转存流程走通也过不去\n6. 删除 package-info.xml 相关逻辑（Minecraft PE 里没有这个文件）\n7. 共存包名不再限制长度\n8. 每次启动清空日志文件，更新检查和版本列表的调试日志已清理\n9. 新增国内更新源",
+    "en": "2.7:\n1. Fixed the dependency build crashing on startup: its preloader is now built from source with a statically linked C++ runtime (1.99M, smaller than before), so it no longer shares an allocator with the game's libc++_shared.so\n2. Both SOs now read config from either path: modified builds put game data under /games/com.mojang, stock builds use Android/data. The newer config.json (by mtime) wins and is synced to the other location\n3. Added a dark mode toggle (follow system / light / dark). All UI colors follow the theme, so no more dark backgrounds with white buttons\n4. Cloud-drive features (accounts, segment count, Quark/UC download sources) are shown only in Chinese\n5. Removed Guangya cloud drive: its web downloads are size-limited for non-members (code=254)\n6. Removed all package-info.xml handling (Minecraft PE does not have this file)\n7. Removed the length limit on the clone package name\n8. The log file is cleared on every launch; update-check and version-list debug logs were removed\n9. Added a China-mainland update source"
   },
   "downloadSources": [
     {
       "name": "GitHub",
-      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.6/oreUI._2.6_yhjmew.no.ore.ui.apk",
+      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.7/oreUI._2.7_yhjmew.no.ore.ui.apk",
       "region": "海外"
     },
     {
       "name": "Cloudflare",
-      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.6_yhjmew.no.ore.ui.apk",
+      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.7_yhjmew.no.ore.ui.apk",
       "region": "国内外"
     },
     {
       "name": "zihao_il",
-      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.6_yhjmew.no.ore.ui.apk",
+      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.7_yhjmew.no.ore.ui.apk",
       "region": "国内"
+    },
+    {
+      "name": "VPS专线",
+      "url": "https://yhjmew.com/download_update.apk",
+      "region": "仅中国大陆"
     }
   ]
 }

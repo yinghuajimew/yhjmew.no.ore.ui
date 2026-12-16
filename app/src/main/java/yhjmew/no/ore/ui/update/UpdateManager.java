@@ -33,10 +33,27 @@ import okhttp3.Response;
 
 public class UpdateManager {
 
+    /**
+     * 更新源，按顺序尝试，第一个能返回有效 JSON 的就用它。
+     *
+     * <p>顺序有讲究，别随意调：
+     * <ul>
+     *   <li>Cloudflare / GitHub 放最前 —— 港澳台和海外都能访问，
+     *       覆盖面最广。</li>
+     *   <li>VPS 专线（yhjmew.com）放最后 —— 它<b>只对中国大陆开放</b>，
+     *       港澳台和海外访问不到。放前面的话这些用户每次启动都要先
+     *       等它超时（10 秒）才轮下一个。</li>
+     * </ul>
+     *
+     * <p>每个源失败要等满 10 秒超时，所以顺序直接决定最坏情况的耗时。
+     * 大陆用户通常第一个就命中，感知不到；港澳台用户则永远走不到
+     * 最后那条，也不会被它拖慢。
+     */
     private static final String[] UPDATE_CHECK_URLS = {
-            "https://yhjmew-no-ore-ui.pages.dev/update.json",// Cloudflare
+            "https://yhjmew-no-ore-ui.pages.dev/update.json",// Cloudflare（全球）
+            "https://raw.githubusercontent.com/yinghuajimew/yhjmew.no.ore.ui/refs/heads/main/docs/update.json",// GitHub（全球）
             "https://bbk.endyun.ltd/no-ore-ui/update.json",// zihao_il
-            "https://raw.githubusercontent.com/yinghuajimew/yhjmew.no.ore.ui/refs/heads/main/docs/update.json"// GitHub
+            "https://yhjmew.com/update.json"// VPS 专线（仅中国大陆，兜底）
     };
 
     private static final String NOTIFICATION_CHANNEL_ID = "update_download";

@@ -7,6 +7,45 @@ commit log.
 
 ---
 
+## 2.7
+
+Stability and polish. The dependency build no longer crashes on launch, both SOs read config from
+either game-data path, and there is a dark mode.
+
+### Added
+
+- **Dark mode.** Settings has a new Appearance row: follow system, light, or dark. Every colour now
+  comes from theme resources, so dark mode no longer leaves white buttons on a dark background.
+- **A China-mainland update mirror.** `yhjmew.com` is tried last — it is reachable only from mainland
+  China, so putting it first would stall everyone else on a 10-second timeout.
+
+### Fixed
+
+- **The dependency build crashed on every launch.** Its preloader depended on the game's own
+  `libc++_shared.so`, while the mod statically linked its own copy; freeing memory across the two
+  allocators aborted with `Pointer tag for 0x... was truncated`. The preloader is now built from
+  source with a statically linked runtime, and it ended up smaller than before (1.99 MB vs 3.7 MB).
+- **Config was read from only one path.** Modified builds move game data to `/games/com.mojang`,
+  stock builds keep it in `Android/data`. Whichever copy of `config.json` is newer (by mtime) now
+  wins, and is synced to the other location.
+
+### Changed
+
+- Cloud-drive features (accounts, segment count, and Quark/UC download sources) appear only in the
+  Chinese UI.
+- The clone package name is no longer length-limited, and the normal-processing log no longer prints
+  the detected package name and the old maximum length.
+- The log file is cleared on every launch.
+- All `package-info.xml` handling was removed — Minecraft PE does not ship that file.
+
+### Removed
+
+- **Guangya cloud drive.** Its web downloads are size-limited for non-members (`code=254`), which
+  makes it useless for game packages even after transferring the share to your own drive.
+
+---
+
+
 ## 2.4
 
 The big one: the app now fetches the game for you, and the patching side got a lot sturdier.
