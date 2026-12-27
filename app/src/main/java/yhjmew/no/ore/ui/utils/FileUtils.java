@@ -1,12 +1,10 @@
 package yhjmew.no.ore.ui.utils;
 
-import yhjmew.no.ore.ui.R;
-
-
-
 
 import android.content.Context;
 import android.net.Uri;
+
+import com.google.common.io.ByteStreams;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -15,6 +13,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
 
+import yhjmew.no.ore.ui.R;
 
 
 public class FileUtils {
@@ -44,7 +43,7 @@ public class FileUtils {
 
         try (InputStream in = is;
              FileOutputStream fos = new FileOutputStream(to)) {
-            Utils.copyStreamToStream(in, fos);
+            ByteStreams.copy(in, fos);
 
         } catch (Exception e) {
             throw new Exception(context.getString(R.string.err_io_copy)

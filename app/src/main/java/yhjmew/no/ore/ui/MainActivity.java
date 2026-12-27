@@ -1,21 +1,5 @@
 package yhjmew.no.ore.ui;
 
-import yhjmew.no.ore.ui.apk.ApkProcessor;
-import yhjmew.no.ore.ui.apk.PackageDetector;
-import yhjmew.no.ore.ui.apk.SignatureManager;
-import yhjmew.no.ore.ui.download.DownloadConfig;
-import yhjmew.no.ore.ui.download.MirrorLink;
-import yhjmew.no.ore.ui.download.DownloadManagerDialog;
-import yhjmew.no.ore.ui.download.VersionPickerDialog;
-import yhjmew.no.ore.ui.download.VersionRepo;
-import yhjmew.no.ore.ui.ui.DisclaimerDialog;
-import yhjmew.no.ore.ui.update.UpdateManager;
-import yhjmew.no.ore.ui.utils.LanguageUtils;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
-
 
 import android.Manifest;
 import android.annotation.SuppressLint;
@@ -48,7 +32,19 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import yhjmew.no.ore.ui.apk.ApkProcessor;
+import yhjmew.no.ore.ui.apk.PackageDetector;
+import yhjmew.no.ore.ui.apk.SignatureManager;
 import yhjmew.no.ore.ui.databinding.ActivityMainBinding;
+import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.DownloadManagerDialog;
+import yhjmew.no.ore.ui.download.MirrorLink;
+import yhjmew.no.ore.ui.download.VersionPickerDialog;
+import yhjmew.no.ore.ui.download.VersionRepo;
+import yhjmew.no.ore.ui.ui.DisclaimerDialog;
+import yhjmew.no.ore.ui.update.UpdateManager;
+import yhjmew.no.ore.ui.utils.LanguageUtils;
+import yhjmew.no.ore.ui.utils.Utils;
 
 // TODO: 2026/12/13 深色模式支持 
 @SuppressLint("SetTextI18n")
@@ -58,10 +54,14 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_SELECT_APK = 102;
     private static final int REQUEST_CODE_SELECT_SIGN_FILE = 103;
 
-    /** 正在等哪一家的登录结果；登录页回来后据此刷新设置界面 */
+    /**
+     * 正在等哪一家的登录结果；登录页回来后据此刷新设置界面
+     */
     private yhjmew.no.ore.ui.cloud.CloudLink.Platform pendingLoginPlatform;
 
-    /** 因需要登录而中断的分享；登录成功后重开它 */
+    /**
+     * 因需要登录而中断的分享；登录成功后重开它
+     */
     private yhjmew.no.ore.ui.cloud.CloudLink pendingShareLink;
 
     private static final int PICK_MODE_NONE = 0;
@@ -113,7 +113,7 @@ public class MainActivity extends AppCompatActivity {
         // 网盘来源只在中文界面显示。英文界面里夸克 / UC 用不上，
         // 把它们从下载来源列表里过滤掉。
         yhjmew.no.ore.ui.download.MirrorLink.setCloudEnabled(
-                yhjmew.no.ore.ui.utils.AppLocale.isChinese(this));
+                LanguageUtils.isChinese());
 
         signatureManager = new SignatureManager(this);
         packageDetector = new PackageDetector(this);
@@ -567,6 +567,7 @@ public class MainActivity extends AppCompatActivity {
             printLog(getString(R.string.err_open_fm_failed) + Log.getStackTraceString(e));
         }
     }
+
     private void showVersionPicker() {
         // 下载要写到公共 Download 目录，先把权限要了。
         // 用户在设置里点「允许」回来之后 onActivityResult 会走到，
@@ -589,7 +590,9 @@ public class MainActivity extends AppCompatActivity {
         }).show();
     }
 
-    /** 列出可用的下载途径，选一个再下 */
+    /**
+     * 列出可用的下载途径，选一个再下
+     */
     private void pickMirrorThenDownload(final VersionRepo.Entry entry,
                                         final java.util.List<MirrorLink> mirrors) {
         final String[] labels = new String[mirrors.size()];
@@ -625,7 +628,9 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** 用指定的镜像解析并下载 */
+    /**
+     * 用指定的镜像解析并下载
+     */
     private void downloadFromMirror(final VersionRepo.Entry entry, final MirrorLink mirror) {
         if (mirror.kind == MirrorLink.Kind.CLOUD) {
             // 网盘分享：走文件选择界面。用户能先看到里面有哪些文件
@@ -657,14 +662,18 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    /** 打开网盘分享的文件选择界面 */
+    /**
+     * 打开网盘分享的文件选择界面
+     */
     private void openCloudShare(yhjmew.no.ore.ui.cloud.CloudLink link) {
         new yhjmew.no.ore.ui.cloud.CloudShareDialog(this, link,
                 item -> downloadPickedCloudItem(item),
                 this::onCloudNeedLogin).show();
     }
 
-    /** 用户在网盘分享里选好了文件 → 取直链 → 下载 */
+    /**
+     * 用户在网盘分享里选好了文件 → 取直链 → 下载
+     */
     private void downloadPickedCloudItem(
             final yhjmew.no.ore.ui.cloud.CloudShareDialog.ShareItem item) {
         printLog(getString(R.string.msg_searching) + item.entry.name);
@@ -687,7 +696,9 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    /** 下载途中发现需要登录：记住分享，登录成功后重开 */
+    /**
+     * 下载途中发现需要登录：记住分享，登录成功后重开
+     */
     private void onCloudNeedLogin(yhjmew.no.ore.ui.cloud.CloudLink.Platform platform,
                                   yhjmew.no.ore.ui.cloud.CloudLink shareLink) {
         pendingShareLink = shareLink;
@@ -869,7 +880,9 @@ public class MainActivity extends AppCompatActivity {
         }).start();
     }
 
-    /** 人类可读的体积 */
+    /**
+     * 人类可读的体积
+     */
     private String fmtBytes(long bytes) {
         if (bytes < 1024) {
             return bytes + " B";
@@ -1084,7 +1097,7 @@ public class MainActivity extends AppCompatActivity {
 
         // 网盘相关功能只在中文下显示：夸克 / UC 都是国内服务，
         // 英文界面的用户用不上，摆在设置里只是噪音。
-        boolean chineseUi = yhjmew.no.ore.ui.utils.AppLocale.isChinese(this);
+        boolean chineseUi = LanguageUtils.isChinese();
         if (chineseUi) {
             addPickerSection(container, density,
                     getString(R.string.title_cloud_threads),
@@ -1135,8 +1148,8 @@ public class MainActivity extends AppCompatActivity {
 
             for (final yhjmew.no.ore.ui.cloud.CloudLink.Platform p
                     : new yhjmew.no.ore.ui.cloud.CloudLink.Platform[]{
-                            yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
-                            yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC}) {
+                    yhjmew.no.ore.ui.cloud.CloudLink.Platform.QUARK,
+                    yhjmew.no.ore.ui.cloud.CloudLink.Platform.UC}) {
 
                 final boolean logged =
                         yhjmew.no.ore.ui.cloud.CloudMirrorResolver.isLoggedIn(p);
@@ -1948,7 +1961,9 @@ public class MainActivity extends AppCompatActivity {
         appendLogFile(logLine);
     }
 
-    /** 日志文件写入器：单线程串行，不堵主线程 */
+    /**
+     * 日志文件写入器：单线程串行，不堵主线程
+     */
     private java.util.concurrent.ExecutorService logWriter;
     private final Object logWriteLock = new Object();
 
@@ -2282,7 +2297,9 @@ public class MainActivity extends AppCompatActivity {
                 .show();
     }
 
-    /** 从 Cookie 头里提取名字列表，只用于日志（不含值） */
+    /**
+     * 从 Cookie 头里提取名字列表，只用于日志（不含值）
+     */
     private static String cookieNamesOf(String cookie) {
         if (cookie == null || cookie.isEmpty()) {
             return "(空)";

@@ -1,16 +1,12 @@
 package yhjmew.no.ore.ui.apk;
 
-import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 
 import com.android.apksig.ApkSigner;
+import com.google.common.io.ByteStreams;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -20,6 +16,8 @@ import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
+
+import yhjmew.no.ore.ui.R;
 
 
 public class SignatureManager {
@@ -146,7 +144,8 @@ public class SignatureManager {
                         + context.getString(R.string.err_detailed) + e);
             }
 
-            KeyStore.PasswordProtection keyPasswordProtection = new KeyStore.PasswordProtection(keyPassword.toCharArray());
+            KeyStore.PasswordProtection keyPasswordProtection =
+                    new KeyStore.PasswordProtection(keyPassword.toCharArray());
 
             KeyStore.PrivateKeyEntry keyEntry = null;
             try {
@@ -168,7 +167,8 @@ public class SignatureManager {
             List<X509Certificate> certs = new ArrayList<X509Certificate>();
             certs.add(cert);
 
-            ApkSigner.SignerConfig signerConfig = new ApkSigner.SignerConfig.Builder(alias, privateKey, certs).build();
+            ApkSigner.SignerConfig signerConfig =
+                    new ApkSigner.SignerConfig.Builder(alias, privateKey, certs).build();
             List<ApkSigner.SignerConfig> signerConfigs = new ArrayList<ApkSigner.SignerConfig>();
             signerConfigs.add(signerConfig);
 
@@ -237,7 +237,7 @@ public class SignatureManager {
 
         try {
             java.io.FileOutputStream fos = new java.io.FileOutputStream(signCacheFile);
-            Utils.copyStreamToStream(is, fos);
+            ByteStreams.copy(is, fos);
             fos.flush();
             fos.close();
             is.close();

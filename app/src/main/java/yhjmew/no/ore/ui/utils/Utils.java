@@ -1,9 +1,6 @@
 package yhjmew.no.ore.ui.utils;
 
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.List;
 
 public class Utils {
@@ -33,28 +30,6 @@ public class Utils {
             }
         }
         return true;
-    }
-
-    /**
-     * 流复制
-     */
-    public static void copyStreamToStream(InputStream is, OutputStream os) throws Exception {
-        byte[] buffer = new byte[65536];
-        int length;
-        while ((length = is.read(buffer)) > 0) {
-            os.write(buffer, 0, length);
-        }
-    }
-
-    /**
-     * 读取流的全部字节
-     * @see com.google.common.io.ByteStreams#toByteArray(InputStream) 
-     */
-    @Deprecated
-    public static byte[] readAllBytes(InputStream is) throws Exception {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        copyStreamToStream(is, bos);
-        return bos.toByteArray();
     }
 
     /**
