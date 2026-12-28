@@ -11,5 +11,14 @@
 #   public *;
 #}
 
--keep class com.android.apksig.** { *; }
--keep class java.security.** { *; }
+#-keep class com.android.apksig.** { *; }
+#-keep class java.security.** { *; }
+
+-keepnames class com.android.apksig.internal.pkcs7.**
+-keepclassmembers class com.android.apksig.internal.pkcs7.** {
+    <fields>;
+    <init>();
+}
+-keepclassmembers class com.android.apksig.internal.asn1.** {
+    <init>();
+}
