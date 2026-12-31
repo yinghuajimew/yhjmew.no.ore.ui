@@ -27,8 +27,6 @@
     <string name="msg_partial_downloaded">已下載部分:</string>
     <string name="msg_not_downloaded">未下載</string>
     <string name="title_confirm_download">確認下載</string>
-    <string name="msg_confirm_download">下載 Minecraft %1$s（%2$s）？</string>
-    <string name="msg_confirm_resume">Minecraft %1$s 已下載 %2$s，繼續下載？</string>
     <string name="msg_confirm_redownload">Minecraft %1$s 已下載完成，重新下載？</string>
     <string name="btn_open_download_page">下載列表</string>
     <string name="title_download_page">已下載的檔案</string>
@@ -270,9 +268,6 @@
     <string name="err_stack_top">堆棧頂部:
 </string>
     <string name="err_fail">失敗:</string>
-    <string name="err_failed_nl">個失敗:
-</string>
-    <string name="err_read_failed">讀取失敗:</string>
     <string name="err_injection_failed">⚠️ 注入失敗:</string>
     <string name="err_open_fm_failed">打開檔案管理器失敗：</string>
     <string name="err_cache_sign_failed">❌ 緩存簽章檔案失敗:</string>
@@ -345,8 +340,6 @@
     <string name="err_parse_not_axml">字節)，不可能是有效 AXML。</string>
     <string name="err_parse_out_of_bounds">數據越界。</string>
     <string name="err_parse_expect_0003">，期望 0x0003)。</string>
-    <string name="err_parse_expect_0002">，期望: 0x0002)。</string>
-    <string name="err_parse_expect_0x0003">，期望: 0x0003)。</string>
     <string name="err_parse_file_size">檔案大小:</string>
     <string name="err_parse_looking_for">待尋找:</string>
     <string name="err_parse_raw_value_index">rawValueIndex:</string>
@@ -356,8 +349,6 @@
     <string name="err_parse_total_entries">APK 內總條目數:</string>
     <string name="err_parse_chunk_count">遍歷 chunk 數:</string>
     <string name="err_parse_pool_range">超出字符串池範圍 (大小:</string>
-    <string name="err_parse_slots">可用槽位:</string>
-    <string name="err_parse_coding">編碼:</string>
     <string name="err_parse_http">HTTP</string>
     <string name="err_parse_sources">個來源)</string>
     <string name="err_parse_manifest_null">[Manifest解析] 數據為 null。</string>
@@ -378,29 +369,16 @@
 </string>
     <string name="err_parse_manifest_empty">[Manifest] AndroidManifest.xml 數據為空或過小，無法處理。</string>
     <string name="err_parse_manifest_invalid">[Manifest] AndroidManifest.xml 不是有效的二進制 AXML (頭部類型碼: 0x</string>
-    <string name="err_parse_manifest_nopool">[Manifest] AndroidManifest.xml 中未找到字符串池 (StringPool chunk)，結構異常。</string>
-    <string name="err_parse_manifest_clone_len">[Manifest] 共存包名長度(</string>
     <string name="err_parse_manifest_nopkg">[Manifest] AndroidManifest.xml 字符串池中未找到任何需要替換的包名字符串。
 </string>
     <string name="err_parse_arsc_empty">[ARSC] resources.arsc 數據為空或過小，無法處理。</string>
     <string name="err_parse_arsc_invalid">[ARSC] resources.arsc 不是有效的資來源表檔案 (頭部類型碼: 0x</string>
-    <string name="err_parse_arsc_clone_len">[ARSC] 共存包名長度(</string>
     <string name="err_parse_arsc_pkg_missing">[ARSC] resources.arsc 中未找到包名為 "</string>
-    <string name="err_parse_pool_zero">[StringPool] 字符串數量為0，無法替換。</string>
-    <string name="err_parse_pool_nospace">[StringPool] 替換失敗，空間不足:
-</string>
-    <string name="err_parse_pool_read">[StringPool] 讀取字符串時有</string>
     <string name="err_io_uri_null">[IO] Uri 為 null，無法複製檔案。</string>
     <string name="err_io_open_stream">[IO] 無法打開所選檔案的輸入流:</string>
     <string name="err_io_empty_stream">[IO] getContentResolver() 返回空流，無法讀取檔案:</string>
     <string name="err_io_copy">[IO] 複製檔案流時出錯
 </string>
-    <string name="err_parse_utf8_too_long">UTF-8 字符串長度過大，無法編碼。</string>
-    <string name="err_parse_utf16_too_long">UTF-16 字符串長度過大，無法編碼。</string>
-    <string name="err_parse_utf16_nospace">固定 UTF-16 字段空間不足。</string>
-    <string name="err_parse_old_pkg">舊包名:</string>
-    <string name="err_parse_new_pkg">
-新包名:</string>
     <string name="err_sign_unknown">未知簽章</string>
     <string name="err_so_unknown">未知 SO 類型</string>
 
@@ -410,19 +388,12 @@
     <string name="fmt_bytes_nl">字節
 </string>
     <string name="fmt_bytes_actual">字節，實際</string>
-    <string name="fmt_string_index">字符串#</string>
     <string name="fmt_offset_hex">(偏移: 0x</string>
-    <string name="fmt_length_open">" (長度</string>
     <string name="fmt_target_open">目標: "</string>
-    <string name="fmt_original_open">原文: "</string>
     <string name="fmt_package_chunk">" 的 Package chunk。
 </string>
     <string name="fmt_derived_strings">及其衍生字符串。
 </string>
-    <string name="fmt_inplace_too_long">)，原地修改不允許更長。</string>
-    <string name="fmt_inplace_too_long_nl">)，原地修改不允許更長。
-</string>
-    <string name="fmt_exceeds_orig_len">)超過原包名長度(</string>
     <string name="fmt_target">目標:</string>
     <string name="fmt_sources_available">個下載來源可用</string>
     <string name="fmt_current_version">當前版本:</string>
@@ -463,7 +434,6 @@
     <string name="msg_download_cancelled">已取消 %1$s</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">完成</string>
-    <string name="err_no_mirror_hint">這個版本在版本源裡還沒有任何可用鏡像（網盤分享 / 中轉 / 直連）。等上游補上連結後再試。</string>
     <string name="btn_delete">刪除</string>
     <string name="title_cloud_delete">刪除下載</string>
     <string name="msg_cloud_delete_confirm">刪除 %1$s？已下載的部分會被一併刪除。</string>
@@ -472,4 +442,6 @@
     <string name="btn_theme_light">淺色</string>
     <string name="btn_theme_dark">深色</string>
     <string name="err_dex_process">DEX 處理失敗：</string>
+    <string name="err_parse_manifest_write">[Manifest] 寫回修改後的 Manifest 失敗：</string>
+    <string name="err_parse_arsc_write">[ARSC] 寫回修改後的資源表失敗：</string>
 </resources>
