@@ -114,6 +114,10 @@ public class AxmlRoundTripTest {
         Iterator<ResXmlAttribute> attrs = (Iterator<ResXmlAttribute>) element.recursiveAttributes();
         while (attrs.hasNext()) {
             ResXmlAttribute attr = attrs.next();
+            // 与 ManifestPatcher.replaceInElement 保持一致：跳过 <manifest package>
+            if ("package".equals(attr.getName())) {
+                continue;
+            }
             String value = attr.getValueAsString();
             if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
@@ -122,6 +126,63 @@ public class AxmlRoundTripTest {
             count++;
         }
         return count;
+    }
+
+
+    /**
+     * 回归：新包名以「旧包名.」开头时，package 属性不能改两次。
+     *
+     * <p>共存模式的新包名就是这样取的（com.mojang.minecraftpe →
+     * com.mojang.minecraftpe.ghjjklyui）。setPackageName 先改过一遍，
+     * 紧接着的派生名替换又匹配到「旧包名.」前缀，于是变成
+     * com.mojang.minecraftpe.ghjjklyui.ghjjklyui —— 和资源表对不上，
+     * MT 读不出应用信息。
+     */
+    @Test
+    public void manifestNestedPackageNameNotReplacedTwice() throws Exception {
+        byte[] original = load("manifest.bin");
+
+        AndroidManifestBlock manifest = AndroidManifestBlock.load(new ByteArrayInputStream(original));
+        String nested = OLD_PKG + ".ghjjklyui";
+
+        manifest.setPackageName(nested);
+        ResXmlElement root = manifest.getManifestElement();
+        assertNotNull(root);
+        replaceInElement(root, OLD_PKG, nested);
+        manifest.refreshFull();
+
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        manifest.writeBytes(out);
+        byte[] rewritten = out.toByteArray();
+
+        AndroidManifestBlock again = AndroidManifestBlock.load(new ByteArrayInputStream(rewritten));
+        assertEquals("package 属性被替换了两次", nested, again.getPackageName());
+    }
+
+    /**
+     * 同上的反例：replaceInElement 必须跳过 package 属性，
+     * 否则 setPackageName 之后它还会再被匹配一次。
+     */
+    @Test
+    public void replaceInElementSkipsPackageAttribute() throws Exception {
+        byte[] original = load("manifest.bin");
+
+        AndroidManifestBlock manifest = AndroidManifestBlock.load(new ByteArrayInputStream(original));
+        String nested = OLD_PKG + ".ghjjklyui";
+        manifest.setPackageName(nested);
+
+        ResXmlElement root = manifest.getManifestElement();
+        assertNotNull(root);
+        int replaced = replaceInElement(root, OLD_PKG, nested);
+        assertTrue("派生名应该仍被替换（不止 package 一个）", replaced > 0);
+
+        manifest.refreshFull();
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        manifest.writeBytes(out);
+        byte[] rewritten = out.toByteArray();
+
+        AndroidManifestBlock again = AndroidManifestBlock.load(new ByteArrayInputStream(rewritten));
+        assertEquals(nested, again.getPackageName());
     }
 
     // -------------------------------------------------------------------- ARSC
