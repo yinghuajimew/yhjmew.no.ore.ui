@@ -158,14 +158,6 @@ public class UpdateManager {
         }).start();
     }
 
-        try {
-            java.net.URL u = new java.net.URL(url);
-            return u.getHost();
-        } catch (Exception e) {
-            return url;
-        }
-    }
-
     /**
      * 获取 URL 内容（类的成员方法）
      */
