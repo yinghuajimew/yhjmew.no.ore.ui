@@ -164,7 +164,15 @@ public class AxmlRoundTripTest {
         String newPkg = "com.example.very.long.package.name.for.testing";
         pkgs.get(0).name = newPkg;
 
-        byte[] rewritten = new ArscWriter(pkgs).toByteArray();
+        byte[] rewritten;
+        try {
+            rewritten = new ArscWriter(pkgs).toByteArray();
+        } catch (Throwable t) {
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            fail("ArscWriter 失败: " + sw);
+            return;
+        }
 
         List<Pkg> again = new ArscParser(rewritten).parse();
         assertEquals(newPkg, again.get(0).name);

@@ -25,6 +25,13 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest
 
+      # 测试失败时把 JUnit 报告打出来 —— 默认日志里只有 "AssertionError
+      # at 某行"，看不到真正的失败原因（比如断言消息里的堆栈）。
+      - name: Dump test report on failure
+        if: failure()
+        run: |
+          find app/build/test-results -name "*.xml" -exec cat {} \; 2>/dev/null | head -200
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug
 
