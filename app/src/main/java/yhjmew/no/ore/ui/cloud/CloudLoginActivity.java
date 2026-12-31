@@ -25,18 +25,16 @@ import android.widget.TextView;
  *
  * <p>实测踩出来的几个关键点：
  *
- * <p><b>1. 登录地址不是首页。</b>光鸭根域名是「下载 APP」推广页，123 的
- * www 域名是官网宣传页，夸克不带 {@code ?fr=pc&platform=pc} 也不进文件列表。
- * 正确地址见 {@link CloudLoginTargets}。
+ * <p><b>1. 登录地址不是首页。</b>夸克不带 {@code ?fr=pc&platform=pc}
+ * 也不进文件列表。正确地址见 {@link CloudLoginTargets}。
  *
  * <p><b>2. 必须桌面 UA，而且只改 UA 不够，还要改 viewport。</b>
  * 网站按 &lt;meta viewport&gt; 决定布局；UA 是桌面但 viewport 还是
  * {@code width=device-width} 时页面会挤成一条。注入脚本把主文档撑成
  * {@code width=1280}，SPA 换标签时靠 MutationObserver 重新生效。
  *
- * <p><b>3. 登录态不止 cookie。</b>123 存 {@code authorToken}、光鸭存
- * {@code credentials_...} 在 **localStorage** 里，只取 cookie 对这两家
- * 完全没用。所以点「已完成」时要同时读 cookie 和 localStorage。
+ * <p><b>3. 登录态是特定 cookie。</b>夸克 / UC 的凭据都在 cookie 里，
+ * 不需要读 localStorage。
  *
  * <p><b>4. 夸克的登录态是两个特定 cookie。</b>必须同时有 {@code __pus} 和
  * {@code __puus}，缺一个就是没登上。拿到空 cookie 却提示成功，用户会
@@ -195,13 +193,8 @@ public final class CloudLoginActivity extends Activity {
 
         // 除了 UA 字符串，还要补上 Client Hints。
         //
-        // 光鸭（以及越来越多站点）判断设备时看的是
-        // navigator.userAgentData.mobile，而不是 UA 字符串 ——
-        // WebView 默认不带这些头，站点就按「移动端」渲染，
-        // 于是只能看到「下载APP」，登录入口根本不出现。
-        // 光鸭（以及越来越多站点）判断设备看的是
-        // navigator.userAgentData.mobile，而不是 UA 字符串。
-        // WebView 的 navigator.userAgentData 永远是移动端，站点就按
+        // 越来越多站点判断设备时看的是 navigator.userAgentData.mobile，
+        // 而不是 UA 字符串。WebView 的这个值永远是移动端，站点就按
         // 移动版渲染 —— 于是只看到「下载APP」，登录入口根本不出现。
         //
         web.loadUrl(CloudLoginTargets.url(platform));
@@ -339,7 +332,7 @@ public final class CloudLoginActivity extends Activity {
                 WebView popup = new WebView(view.getContext());
                 popup.getSettings().setJavaScriptEnabled(true);
                 // popup 必须沿用同一个桌面 UA —— 默认构造的 WebView 是
-                // 系统默认（移动端）UA，光鸭一看到移动 UA 就渲染成
+                // 系统默认（移动端）UA，有些站点一看到移动 UA 就渲染成
                 // 「下载APP」的营销页，登录框根本不出来
                 popup.getSettings().setUserAgentString(
                         CloudLoginTargets.userAgent(platform));
@@ -490,7 +483,7 @@ public final class CloudLoginActivity extends Activity {
                             + "?pr=UCBrowser&fr=pc&fetch_subscribe=true&_ch=home";
                     break;
                 default:
-                    // 123 / 光鸭走 localStorage token，这里没有通用轻量接口
+                    // 已下线的平台没有自检接口
                     return null;
             }
             java.util.Map<String, String> h = new java.util.HashMap<String, String>();

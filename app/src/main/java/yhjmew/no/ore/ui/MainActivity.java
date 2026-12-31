@@ -1069,7 +1069,7 @@ public class MainActivity extends AppCompatActivity {
         // ---------- 下载并发 ----------
         // 三个独立选项，各自一个 ThreadPicker：
         //   1. 通用分片数  —— OpenList / 直链那种不限速链路，4 段足够
-        //   2. 网盘分片数  —— 夸克/UC/光鸭等，单连接限速严重，默认 32
+        //   2. 网盘分片数  —— 夸克/UC，单连接限速严重，默认 128
         //   3. 同时下载数  —— 受内存和磁盘 IO 限制，默认 3
         // 原来是一个值管所有，网盘下载被 4 段卡死，跑不满带宽。
 
@@ -1105,8 +1105,8 @@ public class MainActivity extends AppCompatActivity {
 
         if (chineseUi) {
             // ---------- 网盘账号 ----------
-            // 四家的直链都要求登录态（实测：夸克/UC 回 31001，光鸭看分享者设置，
-            // 123 必须先转存）。所以这里给出登录/登出入口，并显示当前状态。
+            // 夸克/UC 的直链都要求登录态（实测不带 cookie 回 31001）。
+            // 所以这里给出登录/登出入口，并显示当前状态。
             View loginDivider = new View(this);
             android.widget.LinearLayout.LayoutParams ldp =
                     new android.widget.LinearLayout.LayoutParams(

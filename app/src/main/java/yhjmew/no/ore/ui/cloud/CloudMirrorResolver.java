@@ -92,7 +92,7 @@ public final class CloudMirrorResolver {
     /**
      * 打开分享并展开目录。
      *
-     * <p>列目录：夸克/UC/光鸭在游客身份下都能列，所以这一步通常不会因为
+     * <p>列目录：夸克/UC 在游客身份下都能列，所以这一步通常不会因为
      * 没登录而失败；真正需要登录的是取直链。
      */
     public static Listing open(CloudLink link) {
@@ -221,7 +221,7 @@ public final class CloudMirrorResolver {
     /**
      * 某家是否已登录（供设置页显示）。
      *
-     * <p>用 hasCredential 而不是 has：123 和光鸭的凭据在 localStorage 里，
+     * <p>用 hasCredential 而不是 has：
      * cookie 可能是空的。只看 cookie 会把已登录显示成未登录。
      */
     public static boolean isLoggedIn(CloudLink.Platform platform) {
