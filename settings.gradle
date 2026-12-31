@@ -19,13 +19,6 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Aliucord 的 AXML / ARSC 读写库。不在 Maven Central，只能从
-        // 这里取 —— 所以写在最后：查不到时才会走到它，不影响其它依赖
-        // 的解析速度。
-        //
-        // 注意它只有 1.0.1 一个版本，且仓库是第三方域名。如果哪天挂了，
-        // 构建会失败（不是静默降级）。
-        maven { url 'https://maven.aliucord.com/releases' }
     }
 }
 

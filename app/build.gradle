@@ -66,17 +66,15 @@ dependencies {
     implementation("com.android.tools.build:apkzlib:9.5.3")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.10")
 
-    // AXML（AndroidManifest.xml）/ ARSC（resources.arsc）读写库。
-    // 把二进制 XML 解析成 DOM 再写回，替代原来那套「原地替换字符串池」——
-    // 后者要求新包名不能比旧包名长（com.mojang.minecraftpe 只有 22 字符），
-    // 这个库重写整个文件，没有这个限制。
-    implementation("com.aliucord:axml:1.0.1")
-    // 上面这个库内部用 slf4j 打日志（AxmlReader / ArscParser 各有一个
-    // LoggerFactory.getLogger）。slf4j-api 是它的传递依赖，但 Android 上
-    // 没有绑定实现，启动时会打一行 "Failed to load class ... Defaulting to
-    // no-operation" 的警告。用 nop 绑定把日志静默掉，而不是排除 slf4j ——
-    // 那两个类真的会调用它，排掉就是 NoClassDefFoundError。
-    implementation("org.slf4j:slf4j-nop:2.0.1")
+    // Android 二进制资源读写库（ARSCLib）。
+    // 读 AndroidManifest.xml 和 resources.arsc，改包名后整体写回。
+    // 之前是手工解析 chunk + 原地替换字符串，新包名不能比旧包名长
+    // （com.mojang.minecraftpe 只有 22 字符）—— 这个库没有限制。
+    //
+    // 为什么不自己写：resources.arsc 是 AOSP 的二进制结构，type id
+    // 不连续（比如缺 14）、字符串池 UTF-8/UTF-16 混用、多种 chunk 嵌套
+    // 都要处理，手写很容易漏。
+    implementation("io.github.reandroid:ARSCLib:1.3.5")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.google.guava:guava:33.8.0-android")
