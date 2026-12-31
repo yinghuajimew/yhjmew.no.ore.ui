@@ -294,8 +294,13 @@ public class ApkProcessor {
                         try {
                             injected = processDex(entry, dataStore);
                         } catch (Exception e) {
-                            // TODO: 2026/12/13 失败应该停止整个流程而不是写日志记录后忽略
-                            progressCallback.onLog(context.getString(R.string.log_dex_failed) + name + "): " + Log.getStackTraceString(e));
+                            // 失败必须中止：injected 保持 false 时下面不会把 dex
+                            // 写回 apk，产出的包就缺 classes.dex —— 装上去必崩，
+                            // 而且用户完全不知道是哪一步出的问题。
+                            progressCallback.onLog(context.getString(R.string.log_dex_failed)
+                                    + name + "): " + Log.getStackTraceString(e));
+                            throw new Exception(context.getString(R.string.err_dex_process)
+                                    + name + "\n" + e.getMessage(), e);
                         }
                         if (injected && dataStore.getSize() != 0) {
                             try (InputStream is = dataStore.readAt(0)) {

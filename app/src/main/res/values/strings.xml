@@ -437,4 +437,5 @@
     <string name="btn_theme_follow_system">Follow system</string>
     <string name="btn_theme_light">Light</string>
     <string name="btn_theme_dark">Dark</string>
+    <string name="err_dex_process">DEX processing failed: </string>
 </resources>
