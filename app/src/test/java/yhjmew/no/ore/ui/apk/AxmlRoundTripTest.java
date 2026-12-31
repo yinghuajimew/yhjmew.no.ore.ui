@@ -3,6 +3,7 @@ package yhjmew.no.ore.ui.apk;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -143,9 +144,12 @@ public class AxmlRoundTripTest {
         try {
             rewritten = new ArscWriter(pkgs).toByteArray();
         } catch (Throwable t) {
-            System.err.println("=== ArscWriter 失败 ===");
-            t.printStackTrace();
-            throw t;
+            // 把堆栈塞进断言消息里，CI 才会把它打印出来
+            java.io.StringWriter sw = new java.io.StringWriter();
+            t.printStackTrace(new java.io.PrintWriter(sw));
+            fail("ArscWriter 失败:
+" + sw);
+            return;
         }
 
         List<Pkg> again = new ArscParser(rewritten).parse();
