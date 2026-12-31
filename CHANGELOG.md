@@ -7,6 +7,48 @@ commit log.
 
 ---
 
+## 2.8
+
+The clone-package work is finally finished, plus the package renaming implementation was replaced and a
+crash on launch was fixed.
+
+### Fixed
+
+- **The clone package name was replaced twice.** `setPackageName` rewrote `package` first, then the
+  derived-name pass matched the `oldpkg.` prefix again, producing
+  `com.mojang.minecraftpe.ghjjklyui.ghjjklyui` — out of sync with the resource table, so MT could not
+  read the app info and showed a grey icon, and the APK would not install.
+- **Component class names were rewritten along with the package name.** `android:name` on
+  `activity` / `service` / `receiver` / `provider` points at real classes in the dex; a blanket replace
+  left classes that do not exist. Identifiers (`authorities`, permission names) are still rewritten,
+  class names are now left alone.
+- **`resources.arsc` was compressed.** Packages with targetSdk >= 30 require it STORED and 4-byte
+  aligned; compressed, the platform refuses to parse it
+  (`INSTALL_PARSE_FAILED_RESOURCES_ARSC_COMPRESSED`). Repacking now passes `mayCompress = false` and
+  adds a 4-byte alignment rule for `.arsc`.
+- **Crash on launch.** ARSCLib's jar bundles empty stubs for classes Android already provides
+  (`android/util/AttributeSet`, `android/content/res/XmlResourceParser`, `org/xmlpull/v1/*`). Shipped
+  in the dex they shadowed the real implementations, so FileProvider read empty meta-data:
+  `Missing android.support.FILE_PROVIDER_PATHS meta-data`. It now uses a local jar with those removed.
+- **A failed DEX pass produced a broken APK.** Failure used to mean "skip the injection", dropping
+  `classes.dex` entirely. It now throws and aborts.
+
+### Changed
+
+- **Package renaming now uses ARSCLib.** It reads `AndroidManifest.xml` and `resources.arsc` and writes
+  them back whole. The old code parsed chunks by hand and patched the string pool in place, which meant
+  a new package name could not be longer than the old one (`com.mojang.minecraftpe` capped at 22
+  characters) — that limit is gone.
+- **Logging is handled by `LogUtil`**, synced to both the screen and `log.txt`; `SignatureManager` is
+  now a singleton.
+- Removed a batch of dead code: the old hand-rolled repacking path, `AppLocale`, unreferenced utility
+  methods, and the retired Guangya / 123 cloud drives.
+- Dependency updates: appcompat 1.7.1, okhttp 5.5.1; narrowed the R8 keep rules (no longer keeping all
+  of apksig / java.security).
+- New unit tests covering the manifest/ARSC round trip on real files and the regressions above.
+
+---
+
 ## 2.7
 
 Stability and polish. The dependency build no longer crashes on launch, both SOs read config from

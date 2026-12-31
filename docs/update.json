@@ -1,26 +1,26 @@
 {
-  "version": "2.7",
-  "versionCode": 18,
+  "version": "2.8",
+  "versionCode": 19,
   "forceUpdate": false,
   "minVersion": "2.4",
   "changelog": {
-    "zh": "2.7:\n1. 依赖版一启动就崩溃的问题已修复：preloader 换成自己构建的静态链接版（1.99M，比原来还小），不再和游戏自带的 libc++_shared.so 混用分配器\n2. 两个 SO 都支持跨路径读取配置：修改版把游戏数据放到 /games/com.mojang，原版在 Android/data，现在按 config.json 的修改时间取最新那份，两边自动同步\n3. 新增夜间模式：设置里可选跟随系统 / 浅色 / 深色，深色下界面颜色全部跟随主题，不再出现深色背景配白色按钮\n4. 网盘相关功能（网盘账号、网盘分片数、下载来源里的夸克 / UC）只在中文界面显示，英文界面隐藏\n5. 移除光鸭云盘：网页端非会员下载有大小限制（code=254），转存流程走通也过不去\n6. 删除 package-info.xml 相关逻辑（Minecraft PE 里没有这个文件）\n7. 共存包名不再限制长度\n8. 每次启动清空日志文件，更新检查和版本列表的调试日志已清理\n9. 新增国内更新源",
-    "en": "2.7:\n1. Fixed the dependency build crashing on startup: its preloader is now built from source with a statically linked C++ runtime (1.99M, smaller than before), so it no longer shares an allocator with the game's libc++_shared.so\n2. Both SOs now read config from either path: modified builds put game data under /games/com.mojang, stock builds use Android/data. The newer config.json (by mtime) wins and is synced to the other location\n3. Added a dark mode toggle (follow system / light / dark). All UI colors follow the theme, so no more dark backgrounds with white buttons\n4. Cloud-drive features (accounts, segment count, Quark/UC download sources) are shown only in Chinese\n5. Removed Guangya cloud drive: its web downloads are size-limited for non-members (code=254)\n6. Removed all package-info.xml handling (Minecraft PE does not have this file)\n7. Removed the length limit on the clone package name\n8. The log file is cleared on every launch; update-check and version-list debug logs were removed\n9. Added a China-mainland update source"
+    "zh": "2.8:\n1. 共存包彻底可用：修掉了包名被改两次（manifest 和资源表对不上）、组件类名被一起替换（指向不存在的类）、resources.arsc 被压缩（targetSdk>=30 装不上）三个问题\n2. 共存包名改用 ARSCLib 读写 Manifest 和资源表，不再限制新包名的长度\n3. 修复一启动就闪退：ARSCLib 自带的 Android 框架类存根盖掉了系统实现，导致 FileProvider 读不到 meta-data\n4. DEX 处理失败时直接中止打包，不再产出缺 classes.dex 的坏包\n5. 日志改由 LogUtil 统一处理（界面 + log.txt），删除一批无用代码和已下线的网盘功能\n6. 依赖升级：appcompat 1.7.1、okhttp 5.5.1；R8 保留规则收窄",
+    "en": "2.8:\n1. Clone packages now work properly: fixed three bugs — the package name being replaced twice (manifest out of sync with the resource table), component class names being rewritten (pointing at classes that do not exist), and resources.arsc being compressed (uninstallable on targetSdk >= 30)\n2. Clone package renaming now uses ARSCLib to read/write the manifest and resource table, so new package names are no longer length-limited\n3. Fixed the crash on launch: ARSCLib bundled stubs of Android framework classes that shadowed the real ones, so FileProvider could not read its meta-data\n4. DEX processing failures now abort the build instead of producing an APK without classes.dex\n5. Logging is now handled by LogUtil (screen + log.txt); removed a batch of dead code and the retired cloud drives\n6. Dependency updates: appcompat 1.7.1, okhttp 5.5.1; narrowed the R8 keep rules"
   },
   "downloadSources": [
     {
       "name": "GitHub",
-      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.7/oreUI._2.7_yhjmew.no.ore.ui.apk",
+      "url": "https://github.com/yinghuajimew/yhjmew.no.ore.ui/releases/download/2.8/oreUI._2.8_yhjmew.no.ore.ui.apk",
       "region": "海外"
     },
     {
       "name": "Cloudflare",
-      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.7_yhjmew.no.ore.ui.apk",
+      "url": "https://yhjmew-no-ore-ui.pages.dev/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.8_yhjmew.no.ore.ui.apk",
       "region": "国内外"
     },
     {
       "name": "zihao_il",
-      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.7_yhjmew.no.ore.ui.apk",
+      "url": "https://openlist.endyun.ltd/d/not-oreui/%2C/f/apk/%E5%8E%BB%20oreUI%20%E6%89%93%E5%8C%85_2.8_yhjmew.no.ore.ui.apk",
       "region": "国内"
     },
     {

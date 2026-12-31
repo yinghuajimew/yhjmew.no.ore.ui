@@ -6,6 +6,39 @@
 
 ---
 
+## 2.8
+
+共存包这条线终于收口。另外换掉了改包名的实现、修了一个启动即崩的问题。
+
+### 修复
+
+- **共存包名被改了两次。** `setPackageName` 先把 `package` 改成新包名，紧接着的派生名替换又
+  匹配到「旧包名.」前缀，于是变成 `com.mojang.minecraftpe.ghjjklyui.ghjjklyui` —— 和资源表
+  对不上，MT 读不出应用信息，显示成灰色图标也装不上。
+- **组件类名被跟着包名一起改。** `activity` / `service` / `receiver` / `provider` 的
+  `android:name` 指向 dex 里的真实类，全局替换之后成了不存在的类。现在只换标识符
+  （`authorities`、权限名），类名原样保留。
+- **`resources.arsc` 被压缩。** targetSdk >= 30 的包要求它以 STORED + 4 字节对齐存放，压缩了
+  系统直接拒绝解析（`INSTALL_PARSE_FAILED_RESOURCES_ARSC_COMPRESSED`）。重新打包时传
+  `mayCompress = false`，并补了一条 `.arsc` 的 4 字节对齐规则。
+- **一启动就闪退。** ARSCLib 的 jar 里内嵌了 Android 系统已提供的类的空存根
+  （`android/util/AttributeSet`、`android/content/res/XmlResourceParser`、
+  `org/xmlpull/v1/*`），打进 dex 后盖掉了系统实现，FileProvider 解析 meta-data 时拿到空属性：
+  `Missing android.support.FILE_PROVIDER_PATHS meta-data`。改用剔除过这些类的本地 jar。
+- **DEX 处理失败时产出坏包。** 之前失败只是不注入，`classes.dex` 直接丢了。现在抛异常中止。
+
+### 变更
+
+- **改包名换用 ARSCLib。** 读 `AndroidManifest.xml` 和 `resources.arsc`，改完整体写回。
+  之前手工解析 chunk + 原地替换字符串，新包名不能比旧包名长（`com.mojang.minecraftpe`
+  22 字符封顶）—— 现在没有这个限制。
+- **日志改由 `LogUtil` 统一处理**，同时同步到界面和 `log.txt`；`SignatureManager` 改为单例。
+- 删除一批死代码：旧的手工重打包路径、`AppLocale`、未引用的工具方法，以及已下线的光鸭 / 123 网盘。
+- 依赖升级：appcompat 1.7.1、okhttp 5.5.1；R8 保留规则收窄（不再整包保留 apksig / java.security）。
+- 新增单元测试：用真实的 Manifest / ARSC 验证读改写的往返，以及上面几个回归点。
+
+---
+
 ## 2.7
 
 稳定性和收尾。依赖版不再一启动就崩溃，两个 SO 都能从两种游戏数据路径读配置，另外加了夜间模式。
