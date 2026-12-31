@@ -72,6 +72,10 @@ public class ManifestPatcher {
                     + context.getString(R.string.err_why_apk_pkg));
         }
 
+        // 改完属性必须 refreshFull() 同步内部状态 —— 否则写出的数据是坏的，
+        // 再解析会报 "Unexpected chunk Unknown type=0x0063"。
+        manifest.refreshFull();
+
         try {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             manifest.writeBytes(out);
@@ -122,6 +126,9 @@ public class ManifestPatcher {
                     + context.getString(R.string.fmt_package_chunk)
                     + context.getString(R.string.err_why_arsc_pkg));
         }
+
+        // 和 Manifest 一样：改完名字要同步内部状态再写出
+        table.refreshFull();
 
         try {
             return table.getBytes();
