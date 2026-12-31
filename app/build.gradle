@@ -66,24 +66,25 @@ dependencies {
     implementation("com.android.tools.build:apkzlib:9.5.3")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.10")
 
-    // Android 二进制资源读写库（ARSCLib）。
-    // 读 AndroidManifest.xml 和 resources.arsc，改包名后整体写回。
-    // 之前是手工解析 chunk + 原地替换字符串，新包名不能比旧包名长
-    // （com.mojang.minecraftpe 只有 22 字符）—— 这个库没有限制。
+    // Android 二进制资源读写库（ARSCLib），读 AndroidManifest.xml 和
+    // resources.arsc，改包名后整体写回。之前是手工解析 chunk + 原地替换
+    // 字符串，新包名不能比旧包名长（com.mojang.minecraftpe 22 字符封顶）——
+    // 这个库没有限制。
     //
-    // 为什么不自己写：resources.arsc 是 AOSP 的二进制结构，type id
-    // 不连续（比如缺 14）、字符串池 UTF-8/UTF-16 混用、多种 chunk 嵌套
-    // 都要处理，手写很容易漏。
-    implementation("io.github.reandroid:ARSCLib:1.3.5") {
-        // ARSCLib 的 jar 里带了两个 Android 框架类的存根：
-        //   android/util/AttributeSet
-        //   android/content/res/XmlResourceParser
-        // 它们会被打进 dex 并「覆盖」系统的真实实现，导致 FileProvider
-        // 解析 meta-data 时拿到空属性 —— 启动即崩：
-        //   IllegalArgumentException: Missing android.support.FILE_PROVIDER_PATHS meta-data
-        // 这两个类本来就是系统提供的，必须排除。
-        exclude group: "android"
-    }
+    // 用本地 jar 而不是 Maven 坐标，因为原 jar 里内嵌了两个 Android 框架
+    // 类的「空存根」（纯 JVM 编译用）：
+    //     android/util/AttributeSet
+    //     android/content/res/XmlResourceParser
+    // 它们会被打进 dex 并盖掉系统的真实实现 —— FileProvider 解析
+    // meta-data 时拿到空属性，App 启动即崩：
+    //     IllegalArgumentException: Missing android.support.FILE_PROVIDER_PATHS meta-data
+    //
+    // exclude group 拦不住 fat jar 里的类，所以把 jar 取出来删掉 android/
+    // 目录再放进 app/libs/。顺带删了里面的 14 个 frameworks/android/*.apk
+    // （约 2.3MB 的 Android 框架资源，我们用不到）。
+    //
+    // 来源: io.github.reandroid:ARSCLib:1.3.5（Apache 2.0）
+    implementation files("libs/ARSCLib-1.3.5.jar")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.1")
     implementation("com.google.guava:guava:33.8.0-android")
