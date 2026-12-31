@@ -12,7 +12,10 @@ import com.reandroid.arsc.chunk.xml.ResXmlElement;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Set;
 
 /**
  * 修改 APK 里的包名：AndroidManifest.xml（二进制 XML）和 resources.arsc。
@@ -24,6 +27,22 @@ import java.util.Iterator;
  */
 public class ManifestPatcher {
 
+    /**
+     * 这些元素上的 {@code android:name} 是组件类名（指向 dex 里的真实类）。
+     *
+     * <p>不能跟着包名一起改 —— 改了就成了不存在的类。
+     */
+    private static final Set<String> CLASS_NAME_TAGS = new HashSet<>(Arrays.asList(
+            "application", "activity", "activity-alias", "service", "receiver",
+            "provider", "instrumentation"));
+
+    /**
+     * 属性名本身就是类名的（跟所在元素无关）。
+     */
+    private static final Set<String> CLASS_NAME_ATTRS = new HashSet<>(Arrays.asList(
+            "targetActivity", "backupAgent", "manageSpaceActivity",
+            "parentActivityName", "appComponentFactory", "zygotePreloadName"));
+
     private Context context;
 
     public ManifestPatcher(Context context) {
@@ -33,9 +52,13 @@ public class ManifestPatcher {
     /**
      * 把二进制 AndroidManifest.xml 里的包名换成新的。
      *
-     * <p>不止替换 {@code <manifest package="...">}，还要替换几个由包名派生
-     * 出来的组件名 —— 它们写在属性值里，形式是 {@code 旧包名.xxx}。漏掉这些
-     * 的话 FileProvider 之类的组件会找不到类。
+     * <p>不止替换 {@code <manifest package="...">}，还要替换由包名派生出来
+     * 的「标识符」—— 它们写在属性值里，形式是 {@code 旧包名.xxx}，比如
+     * FileProvider 的 {@code android:authorities}、{@code <permission>} 的
+     * {@code android:name}。
+     *
+     * <p>但组件类名（{@code <activity android:name>} 之类）不能动 —— 它们
+     * 指向 dex 里的真实类，改了就成了不存在的类。
      */
     public byte[] patchBinaryManifest(byte[] manifestData, String oldPkg, String newPkg) throws Exception {
         if (manifestData == null || manifestData.length < 8) {
@@ -156,6 +179,14 @@ public class ManifestPatcher {
             if ("package".equals(attr.getName())) {
                 continue;
             }
+            // 跳过组件类名（activity / service / receiver / provider 的
+            // android:name 等）。这些值指向 dex 里的真实类，改了就成了
+            // 不存在的类（例如 com.mojang.minecraftpe.wyuhgshsw.MainActivity
+            // 被改成 com.mojang.minecraftpe.ghjjklyui.wyuhgshsw.MainActivity）。
+            // 只有 authorities、权限名这类「标识符」才该跟着包名走。
+            if (isClassNameAttribute(attr)) {
+                continue;
+            }
             String value = attr.getValueAsString();
             if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
@@ -165,5 +196,33 @@ public class ManifestPatcher {
             count++;
         }
         return count;
+    }
+
+    /**
+     * 这个属性是不是「组件类名」。
+     *
+     * <p>判断分两种：
+     * <ul>
+     *   <li>属性名本身固定是类名（{@code android:targetActivity} 之类）；</li>
+     *   <li>{@code android:name}，且所属元素是组件 —— 这时候 {@code name}
+     *       就是类名。</li>
+     * </ul>
+     *
+     * <p>注意 {@code <permission android:name>}、{@code <uses-permission>}
+     * 的 name 是权限标识符，不是类名，不在跳过之列。
+     */
+    private boolean isClassNameAttribute(ResXmlAttribute attr) {
+        String attrName = attr.getName();
+        if (attrName == null) {
+            return false;
+        }
+        if (CLASS_NAME_ATTRS.contains(attrName)) {
+            return true;
+        }
+        if (!"name".equals(attrName)) {
+            return false;
+        }
+        ResXmlElement parent = attr.getParentElement();
+        return parent != null && CLASS_NAME_TAGS.contains(parent.getName());
     }
 }
