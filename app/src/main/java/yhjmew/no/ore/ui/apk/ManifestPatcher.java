@@ -9,7 +9,6 @@ import com.reandroid.arsc.chunk.PackageBlock;
 import com.reandroid.arsc.chunk.xml.AndroidManifestBlock;
 import com.reandroid.arsc.chunk.xml.ResXmlAttribute;
 import com.reandroid.arsc.chunk.xml.ResXmlElement;
-import com.reandroid.arsc.header.PackageHeader;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -108,9 +107,8 @@ public class ManifestPatcher {
             Iterator<PackageBlock> packages = table.getPackages();
             while (packages.hasNext()) {
                 PackageBlock pkg = packages.next();
-                PackageHeader header = pkg.getHeaderBlock();
-                if (oldPkg.equals(header.packageName().get())) {
-                    header.packageName().set(newPkg);
+                if (oldPkg.equals(pkg.getName())) {
+                    pkg.setName(newPkg);
                     found = true;
                 }
             }
@@ -126,34 +124,31 @@ public class ManifestPatcher {
         }
 
         try {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            table.writeBytes(out);
-            return out.toByteArray();
+            return table.getBytes();
         } catch (Exception e) {
             throw new Exception(context.getString(R.string.err_parse_arsc_write)
                     + e.getMessage(), e);
         }
     }
 
-    /** 递归遍历元素，把属性值里的「旧包名.xxx」换成「新包名.xxx」。 */
+    /**
+     * 把属性值里的「旧包名.xxx」换成「新包名.xxx」。
+     *
+     * <p>recursiveAttributes() 已经把整棵树的属性都列出来了，不用自己递归。
+     */
+    @SuppressWarnings("unchecked")
     private int replaceInElement(ResXmlElement element, String oldPkg, String newPkg) {
         int count = 0;
-
-        Iterator<ResXmlAttribute> attrs = element.getAttributes();
+        Iterator<ResXmlAttribute> attrs = (Iterator<ResXmlAttribute>) element.recursiveAttributes();
         while (attrs.hasNext()) {
             ResXmlAttribute attr = attrs.next();
-            String value = attr.getDataAsString();
+            String value = attr.getValueAsString();
             if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
             }
             String replaced = newPkg + value.substring(oldPkg.length());
-            attr.setDataAsString(replaced);
+            attr.setValueAsString(replaced);
             count++;
-        }
-
-        Iterator<ResXmlElement> children = element.getElements();
-        while (children.hasNext()) {
-            count += replaceInElement(children.next(), oldPkg, newPkg);
         }
         return count;
     }

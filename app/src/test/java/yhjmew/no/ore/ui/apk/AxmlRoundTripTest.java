@@ -106,21 +106,18 @@ public class AxmlRoundTripTest {
         assertEquals(NEW_PKG, again.getPackageName());
     }
 
+    @SuppressWarnings("unchecked")
     private static int replaceInElement(ResXmlElement element, String oldPkg, String newPkg) {
         int count = 0;
-        Iterator<ResXmlAttribute> attrs = element.getAttributes();
+        Iterator<ResXmlAttribute> attrs = (Iterator<ResXmlAttribute>) element.recursiveAttributes();
         while (attrs.hasNext()) {
             ResXmlAttribute attr = attrs.next();
-            String value = attr.getDataAsString();
+            String value = attr.getValueAsString();
             if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
             }
-            attr.setDataAsString(newPkg + value.substring(oldPkg.length()));
+            attr.setValueAsString(newPkg + value.substring(oldPkg.length()));
             count++;
-        }
-        Iterator<ResXmlElement> children = element.getElements();
-        while (children.hasNext()) {
-            count += replaceInElement(children.next(), oldPkg, newPkg);
         }
         return count;
     }
@@ -135,15 +132,13 @@ public class AxmlRoundTripTest {
         table.readBytes(new ByteArrayInputStream(original));
 
         PackageBlock pkg = table.getPackages().next();
-        assertEquals(OLD_PKG, pkg.getHeaderBlock().packageName().get());
+        assertEquals(OLD_PKG, pkg.getName());
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        table.writeBytes(out);
-        byte[] rewritten = out.toByteArray();
+        byte[] rewritten = table.getBytes();
 
         TableBlock again = new TableBlock();
         again.readBytes(new ByteArrayInputStream(rewritten));
-        assertEquals(OLD_PKG, again.getPackages().next().getHeaderBlock().packageName().get());
+        assertEquals(OLD_PKG, again.getPackages().next().getName());
     }
 
     /** 关键用例：ARSC 里的包名也能变长 */
@@ -155,14 +150,12 @@ public class AxmlRoundTripTest {
         table.readBytes(new ByteArrayInputStream(original));
 
         PackageBlock pkg = table.getPackages().next();
-        pkg.getHeaderBlock().packageName().set(NEW_PKG);
+        pkg.setName(NEW_PKG);
 
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        table.writeBytes(out);
-        byte[] rewritten = out.toByteArray();
+        byte[] rewritten = table.getBytes();
 
         TableBlock again = new TableBlock();
         again.readBytes(new ByteArrayInputStream(rewritten));
-        assertEquals(NEW_PKG, again.getPackages().next().getHeaderBlock().packageName().get());
+        assertEquals(NEW_PKG, again.getPackages().next().getName());
     }
 }
