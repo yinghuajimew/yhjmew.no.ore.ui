@@ -75,6 +75,7 @@ public class AxmlRoundTripTest {
         assertEquals(OLD_PKG, manifest.getPackageName());
 
         manifest.setPackageName(NEW_PKG);
+        manifest.refreshFull();
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         manifest.writeBytes(out);
@@ -97,6 +98,7 @@ public class AxmlRoundTripTest {
         assertTrue("应该有派生组件名被替换", replaced > 0);
 
         manifest.setPackageName(NEW_PKG);
+        manifest.refreshFull();
 
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         manifest.writeBytes(out);
