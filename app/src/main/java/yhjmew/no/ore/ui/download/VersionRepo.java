@@ -71,7 +71,8 @@ public final class VersionRepo {
         String updateTime;
         String fileSize;
         /**
-         * 网盘名 -> {架构 -> 链接}，目前只关心 OneDrive
+         * 网盘名 -> {架构 -> 链接}。键是上游给的名字（如 OneDrive），
+         * 由 MirrorLink 解析；已下线的平台会在那里被跳过。
          */
         JSONObject links;
 
@@ -386,8 +387,9 @@ public final class VersionRepo {
     /**
      * 把这个版本的所有可用下载途径解析成直链。
      *
-     * <p>上游的 {@code link} 字段会混放多种来源：OpenList 的 slug、夸克/UC/123
-     * 的分享链接，偶尔还有直接给出的直链。原来的实现只看 {@code OneDrive}
+     * <p>上游的 {@code link} 字段会混放多种来源：OpenList 的 slug、夸克/UC
+     * 的分享链接，偶尔还有直接给出的直链（以及已下线的 123/光鸭，会被跳过）。
+     * 原来的实现只看 {@code OneDrive}
      * 一组，并把值一律当 slug 处理 —— 上游一旦换成别的网盘，那个版本在
      * App 里就整个不可用。
      *
@@ -444,13 +446,6 @@ public final class VersionRepo {
     public interface ProgressLog {
         void log(String message);
     }
-
-    /**
-     * 从 OneDrive 那组链接里取出 slug，没有就返回 null。
-     *
-     * @deprecated 只看 OneDrive，遇到夸克/123 会漏。用 {@link #resolveAny}。
-     */
-    @Deprecated
 
     // ---------------- 内部 ----------------
 

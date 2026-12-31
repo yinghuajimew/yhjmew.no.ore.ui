@@ -937,7 +937,7 @@ public final class DownloadManagerDialog {
                     @Override
                     public void run() {
                         try {
-                            // 不再只看 OneDrive：上游的 link 里可能放夸克 / 123 / UC
+                            // 不再只看 OneDrive：上游的 link 里可能放夸克 / UC
                             final String direct = VersionRepo.resolveAny(e, null);
                             activity.runOnUiThread(new Runnable() {
                                 @Override

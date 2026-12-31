@@ -50,7 +50,6 @@ import java.util.Locale;
 
 import yhjmew.no.ore.ui.databinding.ActivityMainBinding;
 
-// TODO: 2026/12/13 深色模式支持 
 @SuppressLint("SetTextI18n")
 public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_PERMISSION_STORAGE = 100;
