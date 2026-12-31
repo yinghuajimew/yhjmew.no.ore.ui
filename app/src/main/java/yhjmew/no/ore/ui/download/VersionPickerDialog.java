@@ -8,7 +8,6 @@ import yhjmew.no.ore.ui.R;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.Editable;

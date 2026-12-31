@@ -75,20 +75,6 @@ public final class AppTheme {
         }
     }
 
-    /** 当前是否深色（决定要不要给日志框配深色文字等） */
-    public static boolean isDark(Context context) {
-        int mode = getMode(context);
-        if (mode == MODE_DARK) {
-            return true;
-        }
-        if (mode == MODE_LIGHT) {
-            return false;
-        }
-        int night = context.getResources().getConfiguration().uiMode
-                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
-        return night == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-    }
-
     /** 档位的显示名资源 id */
     public static int modeLabelRes(int mode) {
         switch (mode) {

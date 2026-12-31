@@ -120,16 +120,6 @@ public final class ThreadPicker {
         }
     }
 
-    /** 读输入框里的值；非法输入返回 -1 */
-    public int readCustom() {
-        try {
-            String s = etCustom.getText().toString().trim();
-            return s.isEmpty() ? -1 : Integer.parseInt(s);
-        } catch (Exception e) {
-            return -1;
-        }
-    }
-
     public int current() {
         return current;
     }

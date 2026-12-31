@@ -451,14 +451,6 @@ public final class VersionRepo {
      * @deprecated 只看 OneDrive，遇到夸克/123 会漏。用 {@link #resolveAny}。
      */
     @Deprecated
-    public static String oneDriveSlug(Entry e) {
-        for (MirrorLink m : MirrorLink.of(e)) {
-            if (m.kind == MirrorLink.Kind.OPENLIST) {
-                return m.value;
-            }
-        }
-        return null;
-    }
 
     // ---------------- 内部 ----------------
 

@@ -91,10 +91,6 @@ public final class CloudLoginActivity extends Activity {
             hookedToken = json;
         }
 
-        @android.webkit.JavascriptInterface
-        public void note(String what) {
-            android.util.Log.i("CloudLogin", "hook: " + what);
-        }
     }
 
     /**

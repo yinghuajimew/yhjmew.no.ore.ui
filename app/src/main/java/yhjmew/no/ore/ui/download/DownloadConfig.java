@@ -54,7 +54,6 @@ public final class DownloadConfig {
      * 那就是「自定义」了个寂寞。上限该由设备自己决定 —— 线程开太多
      * 会 OOM、会耗尽文件句柄，用户自然会把数字调回来。
      */
-    public static final int NO_CLOUD_THREADS_LIMIT = 0;
 
     /** 通用链路的预设档位（设置界面用） */
     public static final int[] PRESETS = {8, 16, 32, 64};

@@ -1,7 +1,6 @@
 package yhjmew.no.ore.ui.utils;
 
 
-import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.List;
@@ -51,11 +50,6 @@ public class Utils {
      * @see com.google.common.io.ByteStreams#toByteArray(InputStream) 
      */
     @Deprecated
-    public static byte[] readAllBytes(InputStream is) throws Exception {
-        ByteArrayOutputStream bos = new ByteArrayOutputStream();
-        copyStreamToStream(is, bos);
-        return bos.toByteArray();
-    }
 
     /**
      * 读取 16 位无符号整数（小端序）

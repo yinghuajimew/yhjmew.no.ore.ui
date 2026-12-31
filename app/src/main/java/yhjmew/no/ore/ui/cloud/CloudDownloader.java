@@ -147,10 +147,6 @@ public final class CloudDownloader {
         cancelled = true;
     }
 
-    public boolean isCancelled() {
-        return cancelled;
-    }
-
     public CloudDownloader(Context context, Callback callback, Relink relink) {
         this.context = context.getApplicationContext();
         this.callback = callback;

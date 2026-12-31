@@ -50,7 +50,4 @@ public final class DownloadTarget {
         return new java.util.HashMap<String, String>(headers);
     }
 
-    public boolean expired() {
-        return expiresAt > 0 && System.currentTimeMillis() >= expiresAt;
-    }
 }

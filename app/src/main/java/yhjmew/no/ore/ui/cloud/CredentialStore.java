@@ -16,7 +16,7 @@ import androidx.security.crypto.MasterKey;
  * <ul>
  *   <li>密钥在 Keystore 里，无法导出 —— 设备被 root 也只能拿到密文。</li>
  *   <li>不清空用户数据就删不掉凭证 —— 卸载时系统自动清。</li>
- *   <li>任何日志都不打印 cookie，包括异常信息（见 {@link #describe}）。</li>
+ *   <li>任何日志都不打印 cookie，包括异常信息。</li>
  *   <li>提供 {@link #clearAll()}，设置页要有对应入口。</li>
  * </ul>
  *
@@ -162,17 +162,4 @@ public final class CredentialStore {
         return get(platform) != null;
     }
 
-    /**
-     * 给日志用的描述，绝不包含 cookie 本身。
-     *
-     * <p>只报长度和头几个字符，够判断「是不是空」「有没有更新过」，
-     * 又不至于泄露。
-     */
-    public static String describe(String cookie) {
-        if (cookie == null || cookie.isEmpty()) {
-            return "<empty>";
-        }
-        String head = cookie.length() <= 6 ? "" : cookie.substring(0, 6);
-        return "<" + cookie.length() + " chars, " + head + "…>";
-    }
 }
