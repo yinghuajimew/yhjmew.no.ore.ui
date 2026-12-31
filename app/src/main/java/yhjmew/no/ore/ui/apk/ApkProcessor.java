@@ -1,13 +1,5 @@
 package yhjmew.no.ore.ui.apk;
 
-import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.utils.DexUtils;
-import yhjmew.no.ore.ui.utils.FileUtils;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
-
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -23,9 +15,7 @@ import com.android.tools.build.apkzlib.zip.AlignmentRules;
 import com.android.tools.build.apkzlib.zip.StoredEntry;
 import com.android.tools.build.apkzlib.zip.ZFile;
 import com.android.tools.build.apkzlib.zip.ZFileOptions;
-import com.android.tools.smali.dexlib2.DexFileFactory;
 import com.android.tools.smali.dexlib2.Opcode;
-import com.android.tools.smali.dexlib2.Opcodes;
 import com.android.tools.smali.dexlib2.dexbacked.DexBackedDexFile;
 import com.android.tools.smali.dexlib2.iface.ClassDef;
 import com.android.tools.smali.dexlib2.iface.DexFile;
@@ -53,21 +43,18 @@ import com.google.common.io.ByteStreams;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.zip.CRC32;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
-import java.util.zip.ZipOutputStream;
+
+import yhjmew.no.ore.ui.R;
+import yhjmew.no.ore.ui.utils.DexUtils;
+import yhjmew.no.ore.ui.utils.FileUtils;
+import yhjmew.no.ore.ui.utils.LogUtil;
 
 
 public class ApkProcessor {
@@ -76,72 +63,28 @@ public class ApkProcessor {
     private static final int SO_TYPE_STANDALONE = 1;
     private static final String PREF_SO = "SoConfig";
 
-    /**
-     * 输出包里所有条目统一使用的时间戳：2008-01-01 00:00:00。
-     *
-     * <p>为什么不用 {@code ZipEntry.setTime(long)}：它收的是 1970 纪元毫秒，
-     * 内部还要按**本地时区**拆成年月日再转 DOS 位域。同一次构建在北京是
-     * 2008-01-01 00:00，在纽约就成了 2007-12-31 11:00，做不到"统一"。
-     * {@code setTimeLocal} 没有时区问题，但它是 API 24 才有的，minSdk 14 用不了。
-     *
-     * <p>所以直接反射写 ZipEntry 的 {@code xdostime} 字段 —— 那正是
-     * ZipOutputStream 写本地头时用的值，绕开所有换算。写不进去就退回
-     * setTime，至少不会崩。
-     */
-    private static final long FIXED_DOS_TIME = 0x38210000L;   // 2008-01-01 00:00 的 DOS 位域
-
-    /**
-     * 2008-01-01 00:00:00 UTC 的毫秒值，反射失败时兜底用
-     */
-    private static final long FIXED_EPOCH_MS = 1199145600000L;
-
-    /**
-     * 注入 dex 的独有类名前缀，用来识别「上次打包的产物」
-     */
-    private static final byte[] INJECTED_DEX_MARKER =
-            "Ldev/yejdhi/loader/".getBytes();
-
     private final Context context;
-    private final SignatureManager signatureManager;
     private final ManifestPatcher manifestPatcher;
     private final ProgressCallback progressCallback;
 
-    private int currentSoType = SO_TYPE_STANDALONE;
+    private int currentSoType;
 
 
     public interface ProgressCallback {
         void onProgressUpdate(int current, int max);
 
-        void onLog(String message);
-
         void setIndeterminate(boolean isIndeterminate);
     }
 
-    public ApkProcessor(Context context, SignatureManager signatureManager, ProgressCallback callback) {
+    public ApkProcessor(Context context, ProgressCallback callback) {
         this.context = context;
-        this.signatureManager = signatureManager;
         this.manifestPatcher = new ManifestPatcher(context);
         this.progressCallback = callback;
 
         this.currentSoType =
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? SO_TYPE_STANDALONE : SO_TYPE_WITH_PRELOADER;
-        // loadSoConfig();
     }
 
-    /**
-     * 加载 SO 配置
-     */
-    private void loadSoConfig() {
-        // 根据当前运行此打包工具的 Android 版本自动选择 SO。
-        // Android 11 (API 30) 及以上：独立版 SO
-        // Android 10 (API 29) 及以下：依赖版 SO
-        // 不再使用之前保存的 SO 类型，避免在不同 Android 版本设备上选错。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            currentSoType = SO_TYPE_STANDALONE;
-        } else {
-            currentSoType = SO_TYPE_WITH_PRELOADER;
-        }
-    }
 
     /**
      * 保存 SO 配置
@@ -168,6 +111,7 @@ public class ApkProcessor {
     /**
      * 处理 APK（主入口）
      */
+    @SuppressWarnings("ResultOfMethodCallIgnored")
     public void processApk(Uri uri, boolean isCloneMode, String oldPkg, String targetPkg, String originalFileName, String originalDirectory) throws Exception {
         progressCallback.setIndeterminate(true);
 
@@ -175,72 +119,64 @@ public class ApkProcessor {
         if (cacheDir == null) cacheDir = context.getCacheDir();
 
         final File tempApk = new File(cacheDir, "source_temp.apk");
-        final File moddedApk = new File(cacheDir, "modded_temp.apk");
         final File signedApk = new File(cacheDir, "signed_temp.apk");
 
         try {
             if (isCloneMode) {
-                progressCallback.onLog(context.getString(R.string.log_mode_clone));
-                progressCallback.onLog(context.getString(R.string.log_current_pkg_plain) + oldPkg);
-                progressCallback.onLog(context.getString(R.string.log_target_pkg) + targetPkg);
+                LogUtil.i(context.getString(R.string.log_mode_clone));
+                LogUtil.i(context.getString(R.string.log_current_pkg_plain) + oldPkg);
+                LogUtil.i(context.getString(R.string.log_target_pkg) + targetPkg);
             } else {
-                progressCallback.onLog(context.getString(R.string.log_mode_normal));
-                progressCallback.onLog(context.getString(R.string.log_current_pkg) + oldPkg);
+                LogUtil.i(context.getString(R.string.log_mode_normal));
+                LogUtil.i(context.getString(R.string.log_current_pkg) + oldPkg);
             }
 
-            progressCallback.onLog(context.getString(R.string.log_use_signature) + signatureManager.getSignDisplayName(signatureManager.getCurrentSignType()));
+            LogUtil.i(context.getString(R.string.log_use_signature) + SignatureManager.getInstance()
+                    .getSignDisplayName(SignatureManager.getInstance().getCurrentSignType()));
 
-            progressCallback.onLog(context.getString(R.string.log_copying_temp));
+            LogUtil.i(context.getString(R.string.log_copying_temp));
             FileUtils.copyUriToFile(context, uri, tempApk);
 
-            progressCallback.onLog(context.getString(R.string.log_start_repack));
+            LogUtil.i(context.getString(R.string.log_start_repack));
 
             injectFileIntoApk(tempApk, oldPkg, targetPkg, isCloneMode);
-            // injectFileIntoApk(tempApk, moddedApk, oldPkg, targetPkg, isCloneMode);
 
-
-            progressCallback.onLog(context.getString(R.string.log_signing));
+            LogUtil.i(context.getString(R.string.log_signing));
             progressCallback.setIndeterminate(true);
-            signatureManager.signApk(tempApk, signedApk);
+            SignatureManager.getInstance().signApk(tempApk, signedApk);
 
-            String newFileName;
-            if (isCloneMode) {
-                newFileName = originalFileName.replace(".apk", "_Clone_Signed.apk");
-            } else {
-                newFileName = originalFileName.replace(".apk", "_Signed.apk");
-            }
+            String newFileName =
+                    originalFileName.replace(".apk", isCloneMode ? "_Clone_Signed.apk" : "_Signed.apk");
 
             File finalOutputFile = new File(originalDirectory, newFileName);
 
             if (finalOutputFile.getParentFile() == null || !finalOutputFile.getParentFile()
                     .exists() || !finalOutputFile.getParentFile().canWrite()) {
-                progressCallback.onLog(context.getString(R.string.log_warn_fallback_dir));
+                LogUtil.i(context.getString(R.string.log_warn_fallback_dir));
                 finalOutputFile =
                         new File(Environment.getExternalStorageDirectory() + "/Download", newFileName);
             }
 
-            progressCallback.onLog(context.getString(R.string.log_exporting));
+            LogUtil.i(context.getString(R.string.log_exporting));
             FileUtils.copyFileWithChannel(signedApk, finalOutputFile);
 
             tempApk.delete();
-            moddedApk.delete();
             signedApk.delete();
 
             progressCallback.onProgressUpdate(100, 100);
             progressCallback.setIndeterminate(false);
 
             if (isCloneMode) {
-                progressCallback.onLog(context.getString(R.string.log_clone_done));
-                progressCallback.onLog(context.getString(R.string.log_pkg_changed_from) + oldPkg + context.getString(R.string.log_pkg_changed_to) + targetPkg + "]");
+                LogUtil.i(context.getString(R.string.log_clone_done));
+                LogUtil.i(context.getString(R.string.log_pkg_changed_from) + oldPkg + context.getString(R.string.log_pkg_changed_to) + targetPkg + "]");
             } else {
-                progressCallback.onLog(context.getString(R.string.log_normal_done));
+                LogUtil.i(context.getString(R.string.log_normal_done));
             }
 
-            progressCallback.onLog(context.getString(R.string.log_saved_to) + finalOutputFile.getAbsolutePath());
+            LogUtil.i(context.getString(R.string.log_saved_to) + finalOutputFile.getAbsolutePath());
 
         } finally {
             if (tempApk.exists()) tempApk.delete();
-            if (moddedApk.exists()) moddedApk.delete();
             if (signedApk.exists()) signedApk.delete();
         }
     }
@@ -288,11 +224,11 @@ public class ApkProcessor {
             }
 
             if (isRepack) {
-                progressCallback.onLog(context.getString(R.string.log_repack_detected) + staleInjectedDexNames.size() + context.getString(R.string.fmt_unit_pieces));
+                LogUtil.i(context.getString(R.string.log_repack_detected) + staleInjectedDexNames.size() + context.getString(R.string.fmt_unit_pieces));
             }
-            progressCallback.onLog(context.getString(R.string.log_dex_existing) + existingDexNames.size() + context.getString(R.string.fmt_unit_pieces));
-            progressCallback.onLog(context.getString(R.string.log_dex_assign));
-            progressCallback.onLog("  inject_classes.dex → " + injectDexName);
+            LogUtil.i(context.getString(R.string.log_dex_existing) + existingDexNames.size() + context.getString(R.string.fmt_unit_pieces));
+            LogUtil.i(context.getString(R.string.log_dex_assign));
+            LogUtil.i("  inject_classes.dex → " + injectDexName);
 
             int currentEntry = 0;
             int totalEntries = entries.size();
@@ -318,7 +254,7 @@ public class ApkProcessor {
                             // 失败必须中止：injected 保持 false 时下面不会把 dex
                             // 写回 apk，产出的包就缺 classes.dex —— 装上去必崩，
                             // 而且用户完全不知道是哪一步出的问题。
-                            progressCallback.onLog(context.getString(R.string.log_dex_failed)
+                            LogUtil.i(context.getString(R.string.log_dex_failed)
                                     + name + "): " + Log.getStackTraceString(e));
                             throw new Exception(context.getString(R.string.err_dex_process)
                                     + name + "\n" + e.getMessage(), e);
@@ -334,9 +270,9 @@ public class ApkProcessor {
                 if (needClone) {
                     // TODO: 2026/12/13 重复代码精简
                     if ("AndroidManifest.xml".equals(name)) {
-                        progressCallback.onLog(entry.getCentralDirectoryHeader().getName());
+                        LogUtil.i(entry.getCentralDirectoryHeader().getName());
                         try (InputStream is = entry.open()) {
-                            progressCallback.onLog(context.getString(R.string.log_modifying_manifest));
+                            LogUtil.i(context.getString(R.string.log_modifying_manifest));
                             byte[] originalBytes = ByteStreams.toByteArray(is);
 
                             byte[] patchedBytes =
@@ -350,7 +286,7 @@ public class ApkProcessor {
                     }
                     if ("resources.arsc".equals(name)) {
                         try (InputStream is = entry.open()) {
-                            progressCallback.onLog(context.getString(R.string.log_modifying_arsc));
+                            LogUtil.i(context.getString(R.string.log_modifying_arsc));
                             byte[] originalBytes = ByteStreams.toByteArray(is);
                             byte[] patchedBytes =
                                     manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
@@ -374,25 +310,23 @@ public class ApkProcessor {
                     throw new Exception(context.getString(R.string.err_clone_no_arsc) + context.getString(R.string.err_parse_total_entries) + totalEntries + "\n" + context.getString(R.string.err_why_split_apk));
                 }
             }
-            progressCallback.onLog(context.getString(R.string.log_injecting_components));
+            LogUtil.i(context.getString(R.string.log_injecting_components));
             String soAssetName;
             if (currentSoType == SO_TYPE_WITH_PRELOADER) {
                 try (InputStream is = context.getAssets().open("libpreloader.so")) {
                     apk.add("lib/arm64-v8a/libpreloader.so", is);
                 }
                 soAssetName = "libForceCloseOreUI_with_preloader.so";
-                progressCallback.onLog(context.getString(R.string.log_inject_preloader));
+                LogUtil.i(context.getString(R.string.log_inject_preloader));
             } else {
                 soAssetName = "libForceCloseOreUI_standalone.so";
-                progressCallback.onLog(context.getString(R.string.log_inject_standalone));
+                LogUtil.i(context.getString(R.string.log_inject_standalone));
             }
 
             try (InputStream so = context.getAssets()
                     .open(soAssetName);
-                 InputStream yinghuaji = context.getAssets()
-                         .open("yinghuaji");
-                 InputStream dex = context.getAssets()
-                         .open("inject_classes.dex");) {
+                 InputStream yinghuaji = context.getAssets().open("yinghuaji");
+                 InputStream dex = context.getAssets().open("inject_classes.dex")) {
                 apk.add("lib/arm64-v8a/libForceCloseOreUI.so", so);
                 apk.add("yinghuaji", yinghuaji);
                 apk.add(injectDexName, dex);
@@ -401,7 +335,6 @@ public class ApkProcessor {
             progressCallback.onProgressUpdate(totalEntries, totalEntries);
         }
     }
-
 
 
     private boolean processDex(StoredEntry entry, MemoryDataStore rewrittenDexDataStore) throws IOException {
@@ -417,7 +350,7 @@ public class ApkProcessor {
             }
             if (!isTargetDex) return false;
 
-            progressCallback.onLog(context.getString(R.string.log_mc_in) + entry.getCentralDirectoryHeader()
+            LogUtil.i(context.getString(R.string.log_mc_in) + entry.getCentralDirectoryHeader()
                     .getName() + context.getString(R.string.log_mainactivity_found));
 
             DexRewriter rewriter = new DexRewriter(new RewriterModule() {
@@ -440,7 +373,7 @@ public class ApkProcessor {
                                     instructions.add(instr);
                                 }
                                 if (DexUtils.alreadyInjectedLoadLibrary(instructions)) {
-                                    progressCallback.onLog(context.getString(R.string.log_repack_skip_inject));
+                                    LogUtil.i(context.getString(R.string.log_repack_skip_inject));
                                     return method;
                                 }
 

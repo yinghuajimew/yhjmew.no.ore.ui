@@ -69,7 +69,7 @@
                 android:id="@+id/btn_make_clone"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginLeft="5dp"
+                android:layout_marginStart="5dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_black_border"
                 android:text="@string/btn_coexistence_processing"
@@ -108,20 +108,15 @@
             android:orientation="vertical"
             android:padding="8dp">
 
-            <ScrollView
-                android:id="@+id/scroll_view_log"
+            <TextView
+                android:id="@+id/tv_log_output"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent">
-
-                <TextView
-                    android:id="@+id/tv_log_output"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/log_output_ready"
-                    android:textColor="@color/on_surface"
-                    android:textIsSelectable="true"
-                    android:textSize="13sp" />
-            </ScrollView>
+                android:layout_height="wrap_content"
+                android:scrollbars="vertical"
+                android:text="@string/log_output_ready"
+                android:textColor="@color/on_surface"
+                android:textIsSelectable="true"
+                android:textSize="13sp" />
         </LinearLayout>
 
     </LinearLayout>
