@@ -147,8 +147,7 @@ public class AxmlRoundTripTest {
             // 把堆栈塞进断言消息里，CI 才会把它打印出来
             java.io.StringWriter sw = new java.io.StringWriter();
             t.printStackTrace(new java.io.PrintWriter(sw));
-            fail("ArscWriter 失败:
-" + sw);
+            fail("ArscWriter 失败: " + sw);
             return;
         }
 
