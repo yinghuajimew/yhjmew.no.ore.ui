@@ -46,70 +46,10 @@ public final class CloudLoginActivity extends Activity {
 
     public static final String EXTRA_PLATFORM = "platform";
     public static final String EXTRA_RESULT_COOKIE = "cookie";
-    /** localStorage 里的登录凭据（123 / 光鸭） */
-    public static final String EXTRA_RESULT_TOKEN = "token";
 
-    /**
-     * 把主文档的 viewport 撑成桌面宽度。
-     *
-     * <p>只对顶层文档生效：嵌套的登录 / 验证码 iframe 应沿用父页尺寸，
-     * 强改会把它撑破。
-     */
-    /**
-     * 把 {@code navigator.userAgentData.mobile} 改成 false。
-     *
-     * <p>现代浏览器判断设备优先看 Client Hints，而不是 UA 字符串。
-     * Android WebView 的 userAgentData 永远报告 mobile=true，
-     * 于是光鸭这类站点直接给移动版 —— 只有「下载APP」，
-     * 没有扫码、没有密码登录。
-     *
-     * <p>只改 UA 字符串不够，必须把这个对象也覆盖掉。
-     * maxTouchPoints 一并归零：桌面浏览器通常没有触摸点。
-     */
-    /** 从页面抓到、存在原生侧、不受导航影响的凭据 */
-    private volatile String hookedToken;
 
-    /** 从页面请求头里看到的自定义鉴权字段（只有名字和长度，不含值） */
-    private volatile String seenAuthHeaders;
 
-    /**
-     * 页面里的 hook 抓到 token 后直接调进来。
-     *
-     * <p>为什么要有这一层：光鸭的登录过程中页面会跳转
-     * （www -> account -> www），而 {@code window.__oreuiTokens}
-     * 是挂在 window 上的，一跳转就没了。之前只在点「已完成」时去读
-     * window，读到的一直是空的。
-     *
-     * <p>现在 hook 一抓到就立刻扔进原生字段，跳转多少次都不丢。
-     */
-    private final class TokenSink {
-        @android.webkit.JavascriptInterface
-        public void put(String json) {
-            if (json == null || json.isEmpty() || "{}".equals(json)) {
-                return;
-            }
-            hookedToken = json;
-        }
 
-    }
-
-    /**
-     * 截获登录接口返回的 token。
-     *
-     * <p>光鸭登录成功后 localStorage 是空的，cookie 里也只有指纹类短值
-     * （deviceid / xl_fp_rt / smidV2 / thumbcache）—— 凭据既不在
-     * localStorage 也不在可读 cookie 里。
-     *
-     * <p>换一个更可靠的位置：它登录时一定会向 account.guangyapan.com
-     * 发请求，响应里带着 accessToken / refreshToken（文析的接口登录
-     * 拿到的就是这两个字段）。这里 hook fetch 和 XMLHttpRequest，
-     * 把响应里形如 xxxToken 的长字符串存进 window.__oreuiTokens。
-     *
-     * <p>比猜存储位置稳：不管它把 token 存哪、存不存，我们拿的是
-     * 服务端返回的原始值。
-     */
-    private static final String TOKEN_HOOK_SCRIPT =
-            "(function(){if(window.__oreuiTokenHook)return;window.__oreuiTokenHook=true;window.__oreuiTokens=window.__oreuiTokens||{};function grab(text){  if(!text||text.length<20||text.length>200000)return;  if(text.indexOf(\"oken\")<0)return;  var o;try{o=JSON.parse(text);}catch(e){return;}  var walk=function(v){    if(!v||typeof v!==\"object\")return;    for(var k in v){      if(!Object.prototype.hasOwnProperty.call(v,k))continue;      var val=v[k];      if(typeof val===\"string\"&&val.length>=16&&         /(access|refresh|token|session|auth)/i.test(k)){        window.__oreuiTokens[k]=val;      }else if(val&&typeof val===\"object\"){walk(val);}    }  };  walk(o);  try{if(window.OreUICapture&&window.OreUICapture.put){window.OreUICapture.put(JSON.stringify(window.__oreuiTokens||{}));}}catch(e){}}try{  var of=window.fetch;  if(of){window.fetch=function(){    var args=arguments;    return of.apply(this,args).then(function(r){      try{var c=r.clone();c.text().then(grab);}catch(e){}      return r;    });  };}}catch(e){}try{  var op=XMLHttpRequest.prototype.open;  var os=XMLHttpRequest.prototype.send;  XMLHttpRequest.prototype.open=function(){    this.__oreuiUrl=arguments[1]||\"\";return op.apply(this,arguments);  };  XMLHttpRequest.prototype.send=function(){    var x=this;    x.addEventListener(\"load\",function(){      try{if(x.responseType===\"\"||x.responseType===\"text\"){grab(x.responseText);}}catch(e){}    });    return os.apply(this,arguments);  };}catch(e){}})();";
 
     private static final String DESKTOP_HINTS_SCRIPT =
             "(function(){"
@@ -286,21 +226,11 @@ public final class CloudLoginActivity extends Activity {
     private void configureWebView() {
         WebSettings ws = web.getSettings();
         ws.setJavaScriptEnabled(true);
-        // hook 抓到 token 后直接回传原生侧。页面跳转不会丢。
-        // 只暴露两个写入方法，没有任何读取 API 暴露给页面脚本。
-        try {
-            web.addJavascriptInterface(new TokenSink(), "OreUICapture");
-        } catch (Exception e) {
-            android.util.Log.w("CloudLogin", "addJavascriptInterface failed", e);
-        }
         ws.setDomStorageEnabled(true);
         ws.setDatabaseEnabled(true);
-        ws.setJavaScriptCanOpenWindowsAutomatically(true);
-        // 允许 window.open。光鸭的「用户协议」是个 <a target=_blank>，
-        // 勾选框旁边的文案点开会走 window.open —— 关掉多窗口后
-        // 这次点击就被吞了，表现就是「协议点不动、所以永远登不进去」。
+        // 允许 window.open。登录页的「用户协议」是 <a target=_blank>，
+        // 关掉多窗口后这次点击会被吞掉（点不动协议也就登不进去）。
         // 新窗口统一在当前 WebView 里打开（见 WebChromeClient）。
-        ws.setSupportMultipleWindows(true);
         ws.setJavaScriptCanOpenWindowsAutomatically(true);
 
         // ★ 桌面 UA（夸克要带 QuarkPC 标识，见 CloudLoginTargets）
@@ -346,8 +276,6 @@ public final class CloudLoginActivity extends Activity {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     // 必须早于页面的 SPA 脚本判断设备，否则改晚了没用
                     v.evaluateJavascript(DESKTOP_HINTS_SCRIPT, null);
-                    // hook 更要早 —— 登录请求可能在页面刚加载时就发出去
-                    v.evaluateJavascript(TOKEN_HOOK_SCRIPT, null);
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
                 }
             }
@@ -357,23 +285,6 @@ public final class CloudLoginActivity extends Activity {
                 bar.setVisibility(View.GONE);
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
                     v.evaluateJavascript(VIEWPORT_SCRIPT, null);
-                    // 打一次实际 UA 和视口宽度。排查「明明设了桌面 UA
-                    // 却还是移动版」时，能立刻看出是哪一层没生效。
-                    v.evaluateJavascript(
-                            "(function(){return 'ua='+navigator.userAgent"
-                                    + "+' w='+window.innerWidth"
-                                    + "+' dpr='+window.devicePixelRatio;})()", value -> {
-                                android.util.Log.i("CloudLogin", "page: " + value);
-                                // 也显示在底部提示条上：用户没法看 logcat，
-                                // 但截图能看到，排查时省一轮往返
-                                  // 只在光鸭上显示：它的移动 / 桌面两套页面差别
-                                  // 太大，排查「进了营销页」时需要知道实际
-                                  // UA 和视口宽度
-                                  if (tvHint != null && value != null
-                                          && platform == CloudLink.Platform.GUANGYA) {
-                                      tvHint.setText("页面环境：" + value);
-                                  }
-                            });
                 }
             }
 
@@ -383,56 +294,6 @@ public final class CloudLoginActivity extends Activity {
              * <p>之前什么都不显示，页面白着，用户只能猜是网卡了还是登录页
              * 挂了。子资源失败（图片、埋点）不提示 —— 那些不影响登录。
              */
-            /**
-             * 偷看页面发出的请求头。
-             *
-             * <p>光鸭的 token 既不在 localStorage、也不在可读 cookie 里
-             * （cookie 明细全是 70 字节以内的指纹值），JS 层 hook fetch
-             * 也没抓到。那它一定是在请求头里 —— 关注 Authorization /
-             * X-Token 之类的字段，打出来就知道真实名字。
-             */
-            @Override
-            public android.webkit.WebResourceResponse shouldInterceptRequest(
-                    WebView v, android.webkit.WebResourceRequest req) {
-                try {
-                    String host = req.getUrl().getHost();
-                    if (host != null && host.contains("guangyapan")) {
-                        java.util.Map<String, String> h = req.getRequestHeaders();
-                        StringBuilder sb = new StringBuilder();
-                        for (java.util.Map.Entry<String, String> e : h.entrySet()) {
-                            String k = e.getKey();
-                            String val = String.valueOf(e.getValue());
-                            // 只记名字和长度，不记值
-                            if (k.startsWith("Authorization") || k.startsWith("X-")
-                                    || k.toLowerCase().contains("token")
-                                    || k.toLowerCase().contains("auth")
-                                    || k.startsWith("Cookie")) {
-                                sb.append(k).append("(").append(val.length()).append(") ");
-                            }
-                        }
-                        if (sb.length() > 0) {
-                            seenAuthHeaders = host + " " + sb;
-                        }
-                        // ★ 真正的收获：把 Authorization 的值存下来。
-                        // 光鸭登录后调 api 时带的是
-                        //   Authorization: <819 字符>
-                        // 它既不在 localStorage、也不在可读 cookie 里，
-                        // JS 层 hook 也被 axios 的默认 headers 绕过了 ——
-                        // 只有请求头这条路能拿到。
-                        for (java.util.Map.Entry<String, String> e : h.entrySet()) {
-                            if (e.getKey() != null
-                                    && e.getKey().equalsIgnoreCase("Authorization")) {
-                                String val = String.valueOf(e.getValue());
-                                if (val != null && val.length() > 16) {
-                                    hookedToken = val;
-                                }
-                            }
-                        }
-                    }
-                } catch (Exception ignore) {
-                }
-                return null;
-            }
 
             @Override
             public void onReceivedError(WebView v, android.webkit.WebResourceRequest req,
@@ -516,33 +377,14 @@ public final class CloudLoginActivity extends Activity {
         }
 
         final String cookie = collectCookie(platform);
-        String token = collectLocalStorage(platform);
-        if (token == null || token.isEmpty()) {
-            // localStorage 里没有 —— 光鸭就是这种情况（实测完全为空）。
-            // 退回用 hook 抓到的 token。
-            token = collectHookedToken();
-        }
-
-        if (!looksLoggedIn(platform, cookie, token)) {
+        if (!looksLoggedIn(platform, cookie)) {
             String missing = missingHint(platform);
             // 把实际拿到的 cookie 名字列出来 —— 用户据此能看出到底缺哪个，
             // 也方便我们判断是「没登上」还是「取错了」
             String got = cookieNames(platform);
             String why = got.isEmpty() ? "\n当前没有读到任何 cookie。"
                     : "\n已读到：" + got;
-            // 光鸭这类走 localStorage 的，还要把实际有的 key 列出来 ——
-            // 「没读到」可能是没登录，也可能是站点换了 key 名
-            String ls = CloudLoginTargets.usesLocalStorage(platform)
-                    ? "\nlocalStorage：" + listLocalStorageKeys()
-                    : "";
-            tvHint.setText("没检测到有效的登录状态。" + missing + why + ls
-                    + "\ncookie 明细：" + cookieDetail(platform)
-                    + "\nhook：" + (hookedToken == null
-                        ? "没抓到任何 token"
-                        : hookedToken)
-                    + "\n请求头：" + (seenAuthHeaders == null
-                        ? "没看到任何鉴权头"
-                        : seenAuthHeaders));
+            tvHint.setText("没检测到有效的登录状态。" + missing + why);
             tvHint.setTextColor(Color.parseColor("#C0392B"));
             return;
         }
@@ -568,17 +410,11 @@ public final class CloudLoginActivity extends Activity {
             if (cookie != null && !cookie.isEmpty()) {
                 store.save(platform, cookie);
             }
-            if (token != null && !token.isEmpty()) {
-                store.saveToken(platform, token);
-            }
         }
 
         Intent data = new Intent();
         if (cookie != null) {
             data.putExtra(EXTRA_RESULT_COOKIE, cookie);
-        }
-        if (token != null) {
-            data.putExtra(EXTRA_RESULT_TOKEN, token);
         }
         setResult(RESULT_OK, data);
         finish();
@@ -590,9 +426,6 @@ public final class CloudLoginActivity extends Activity {
             case UC:
                 return "需要 Cookie 里同时有 __pus 和 __puus。请在页面上完成登录，"
                         + "看到文件列表后再点「已完成」。";
-            case GUANGYA:
-                return "需要拿到登录 token。请在页面上扫码或输入账号登录，"
-                        + "看到自己的文件列表后再点「已完成」。";
             default:
                 return "";
         }
@@ -601,16 +434,13 @@ public final class CloudLoginActivity extends Activity {
     /**
      * 登录态是否齐全。
      *
-     * <p>夸克 / UC 看两个 cookie；光鸭看 token
-     * （它既不用 localStorage 也不写可读 cookie，token 靠 hook 登录响应拿到）。
+     * <p>夸克 / UC 看两个 cookie。
      */
-    static boolean looksLoggedIn(CloudLink.Platform p, String cookie, String token) {
+    static boolean looksLoggedIn(CloudLink.Platform p, String cookie) {
         switch (p) {
             case QUARK:
             case UC:
                 return hasCookie(cookie, "__pus") && hasCookie(cookie, "__puus");
-            case GUANGYA:
-                return token != null && !token.isEmpty();
             default:
                 return cookie != null && !cookie.isEmpty();
         }
@@ -741,46 +571,6 @@ public final class CloudLoginActivity extends Activity {
         return sb.toString();
     }
 
-    /** 取目标域的 cookie，按名字去重后拼成一个 Cookie 头 */
-    /**
-     * 列出所有 cookie 的名字和值长度，按域名分组。
-     *
-     * <p>登录 token 通常是个长字符串，而指纹 / 缓存类 cookie 都很短。
-     * 光看名字猜不出哪个是 token 时，值长度是最快的筛选依据。
-     */
-    private String cookieDetail(CloudLink.Platform p) {
-        android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
-        StringBuilder sb = new StringBuilder();
-        for (String probe : CloudLoginTargets.cookieProbes(p)) {
-            String raw;
-            try {
-                raw = cm.getCookie(probe);
-            } catch (Exception e) {
-                continue;
-            }
-            if (raw == null || raw.isEmpty()) {
-                continue;
-            }
-            String host = probe.replace("https://", "");
-            sb.append("\n[").append(host).append("] ");
-            boolean first = true;
-            for (String pair : raw.split(";")) {
-                String t = pair.trim();
-                int eq = t.indexOf('=');
-                if (eq <= 0) {
-                    continue;
-                }
-                String n = t.substring(0, eq).trim();
-                int vlen = t.length() - eq - 1;
-                if (!first) {
-                    sb.append(", ");
-                }
-                sb.append(n).append("(").append(vlen).append(")");
-                first = false;
-            }
-        }
-        return sb.toString();
-    }
 
     private String collectCookie(CloudLink.Platform p) {
         CookieManager cm = CookieManager.getInstance();
@@ -813,154 +603,8 @@ public final class CloudLoginActivity extends Activity {
         return sb.toString();
     }
 
-    /**
-     * 读 localStorage 里的登录凭据。
-     *
-     * <p>123 和光鸭把 token 放在这里，cookie 里没有。值可能是纯 token，
-     * 也可能是一段 JSON —— 原样存下来，由 Provider 自己解析。
-     */
-    /**
-     * 列出 localStorage 里所有的 key 和值长度（不打印值本身）。
-     *
-     * <p>站点改 key 名、或者把凭据拆成几个字段存时，光看「没读到」
-     * 无法判断是没登录还是取错了 key —— 把实际有的列出来就一目了然。
-     */
-    private String listLocalStorageKeys() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-            return "";
-        }
-        final Object lock = new Object();
-        final String[] out = new String[1];
-        final boolean[] done = new boolean[1];
-        web.evaluateJavascript(
-                "(function(){try{"
-                        + "var a=[];"
-                        + "for(var i=0;i<localStorage.length;i++){"
-                        + "  var k=localStorage.key(i);"
-                        + "  var v=localStorage.getItem(k)||'';"
-                        + "  a.push(k+'('+(v.length>0?'有值':'空')+')');"
-                        + "}"
-                        + "return a.join(', ');"
-                        + "}catch(e){return 'ERR:'+e;}})()",
-                value -> {
-                    out[0] = unquote(value);
-                    synchronized (lock) {
-                        done[0] = true;
-                        lock.notifyAll();
-                    }
-                });
-        synchronized (lock) {
-            long deadline = System.currentTimeMillis() + 2000;
-            while (!done[0]) {
-                long left = deadline - System.currentTimeMillis();
-                if (left <= 0) {
-                    break;
-                }
-                try {
-                    lock.wait(left);
-                } catch (InterruptedException e) {
-                    break;
-                }
-            }
-        }
-        String v = out[0];
-        return v == null ? "" : v;
-    }
 
-    /**
-     * 读 hook 抓到的 token（见 TOKEN_HOOK_SCRIPT）。
-     *
-     * <p>返回 JSON 字符串，形如 {"accessToken":"...","refreshToken":"..."}，
-     * 由 Provider 自己挑字段。
-     */
-    private String collectHookedToken() {
-        // 优先用原生侧存下来的 —— 页面跳转不会丢
-        String native_ = hookedToken;
-        if (native_ != null && !native_.isEmpty() && !"{}".equals(native_)) {
-            return native_;
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-            return null;
-        }
-        final Object lock = new Object();
-        final String[] out = new String[1];
-        final boolean[] done = new boolean[1];
-        web.evaluateJavascript(
-                "(function(){try{return JSON.stringify(window.__oreuiTokens||{});}"
-                        + "catch(e){return '{}';}})()",
-                value -> {
-                    out[0] = unquote(value);
-                    synchronized (lock) {
-                        done[0] = true;
-                        lock.notifyAll();
-                    }
-                });
-        synchronized (lock) {
-            long deadline = System.currentTimeMillis() + 2000;
-            while (!done[0]) {
-                long left = deadline - System.currentTimeMillis();
-                if (left <= 0) {
-                    break;
-                }
-                try {
-                    lock.wait(left);
-                } catch (InterruptedException e) {
-                    break;
-                }
-            }
-        }
-        String v = out[0];
-        if (v == null || v.isEmpty() || "null".equals(v) || "{}".equals(v)) {
-            return null;
-        }
-        return v;
-    }
 
-    private String collectLocalStorage(CloudLink.Platform p) {
-        final String key = CloudLoginTargets.localStorageKey(p);
-        if (key == null) {
-            return null;
-        }
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.KITKAT) {
-            return null;
-        }
-        // evaluateJavascript 是异步的；这里同步等一小会儿。
-        // 不会卡界面 —— 只在用户点「已完成」时走一次，且是最多 2 秒的等待。
-        final Object lock = new Object();
-        final String[] out = new String[1];
-        final boolean[] done = new boolean[1];
-        web.evaluateJavascript(
-                "(function(){try{return localStorage.getItem('" + key + "')||'';}catch(e){return '';}})()",
-                new ValueCallback<String>() {
-                    @Override
-                    public void onReceiveValue(String value) {
-                        out[0] = unquote(value);
-                        synchronized (lock) {
-                            done[0] = true;
-                            lock.notifyAll();
-                        }
-                    }
-                });
-        synchronized (lock) {
-            long deadline = System.currentTimeMillis() + 2000;
-            while (!done[0]) {
-                long left = deadline - System.currentTimeMillis();
-                if (left <= 0) {
-                    break;
-                }
-                try {
-                    lock.wait(left);
-                } catch (InterruptedException e) {
-                    break;
-                }
-            }
-        }
-        String v = out[0];
-        if (v == null || v.isEmpty() || "null".equals(v) || "undefined".equals(v)) {
-            return null;
-        }
-        return v;
-    }
 
     /**
      * evaluateJavascript 回传的是 JSON 编码过的字符串。

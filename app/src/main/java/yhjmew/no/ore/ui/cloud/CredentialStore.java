@@ -87,67 +87,16 @@ public final class CredentialStore {
         }
         prefs.edit()
                 .remove(KEY_PREFIX + platform.name())
-                .remove(TOKEN_PREFIX + platform.name())
                 .apply();
-    }
-
-    // ---------------------------------------------------------------- localStorage token
-
-    private static final String TOKEN_PREFIX = "token_";
-
-    /**
-     * 取 localStorage 里的登录凭据（123 的 authorToken、光鸭的 credentials）。
-     *
-     * <p>这两家的登录态不在 cookie 里，用 Bearer token。单独一个命名空间
-     * 存，避免和 cookie 混在一起。
-     */
-    /**
-     * 光鸭的设备标识。
-     *
-     * <p>必须跨运行保持一致：账号接口会拿它和 token 里的设备绑定校验，
-     * 每次随机生成就永远对不上（实测表现为带 Authorization 仍回 207）。
-     * 第一次用的时候生成一个，之后一直用同一个。
-     */
-    public String getDeviceId() {
-        if (prefs == null) {
-            return null;
-        }
-        String id = prefs.getString("device_id", null);
-        if (id == null || id.isEmpty()) {
-            id = java.util.UUID.randomUUID().toString().replace("-", "");
-            prefs.edit().putString("device_id", id).apply();
-        }
-        return id;
-    }
-
-    public String getToken(CloudLink.Platform platform) {
-        if (prefs == null) {
-            return null;
-        }
-        try {
-            String v = prefs.getString(TOKEN_PREFIX + platform.name(), null);
-            return v == null || v.isEmpty() ? null : v;
-        } catch (Exception e) {
-            prefs.edit().remove(TOKEN_PREFIX + platform.name()).apply();
-            return null;
-        }
-    }
-
-    public void saveToken(CloudLink.Platform platform, String token) {
-        if (prefs == null || token == null || token.trim().isEmpty()) {
-            return;
-        }
-        prefs.edit().putString(TOKEN_PREFIX + platform.name(), token.trim()).apply();
     }
 
     /**
      * 这家是否已登录。
      *
-     * <p>不能只看 cookie：123 和光鸭登录后 cookie 可能是空的，
-     * 真正的凭据在 token 里。也不知道 token 是什么就当成没登。
+     * <p>夸克 / UC 的登录态都在 cookie 里。
      */
     public boolean hasCredential(CloudLink.Platform platform) {
-        return get(platform) != null || getToken(platform) != null;
+        return get(platform) != null;
     }
 
     /** 设置页「清除全部登录信息」 */

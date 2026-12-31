@@ -41,11 +41,6 @@ public final class DownloadTarget {
         return platform == CloudLink.Platform.QUARK || platform == CloudLink.Platform.UC;
     }
 
-    /** 123 网盘：同样按细分片处理 */
-    public boolean isPan123() {
-        return platform == CloudLink.Platform.PAN123;
-    }
-
     public java.util.Map<String, String> headers() {
         return new java.util.HashMap<String, String>(headers);
     }

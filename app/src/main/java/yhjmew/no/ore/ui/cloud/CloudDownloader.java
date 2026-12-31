@@ -221,9 +221,7 @@ public final class CloudDownloader {
         // 夸克/UC 取 64KB：它们的 CDN 对单个连接限速很凶（实测 5MB/s 左右），
         // 唯一的办法是堆并发数，所以宁可切细一点换取更多并行连接
         // （文析助手对夸克直链默认就是 512 连接）。其它家给 256KB。
-        long minSpan = (target.isQuarkFamily() || target.isPan123())
-                ? 64L * 1024
-                : 256L * 1024;
+        long minSpan = target.isQuarkFamily() ? 64L * 1024 : 256L * 1024;
 
         int segs = (probe.ranges && total > 0)
                 ? Math.min(segsWanted, (int) Math.max(1, total / minSpan))
