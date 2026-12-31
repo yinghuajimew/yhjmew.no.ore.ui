@@ -64,9 +64,9 @@ public final class CloudLoginDialog {
      *   <li><b>setCookie 没带 domain</b>。夸克/UC 的 cookie 挂在
      *       {@code .quark.cn} 这类父域上，用
      *       {@code name=; Max-Age=0; Path=/} 删不掉子域下的那些。</li>
-     *   <li><b>没清 localStorage</b>。123 的 authorToken、光鸭的
-     *       credentials 都存在 localStorage，cookie 删了它们还在，
-     *       重新打开登录页直接就是已登录。</li>
+     *   <li><b>没清 localStorage</b>。站点可能把登录态也存一份在
+     *       localStorage，cookie 删了它们还在，重新打开登录页直接
+     *       就是已登录。</li>
      *   <li><b>没清 WebView 的存储分区</b>。WebView 有独立的
      *       WebStorage / FormData / 数据库，光删 CookieManager 不够。</li>
      * </ol>
@@ -113,7 +113,7 @@ public final class CloudLoginDialog {
         }
 
         // 2) 清 localStorage / sessionStorage / IndexedDB。
-        //    123 和光鸭的凭据就在这里，不清会「退出了还登着」。
+        //    站点可能把登录态也存一份在这里，不清会「退出了还登着」。
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.KITKAT) {
             try {
                 android.webkit.WebStorage.getInstance().deleteAllData();

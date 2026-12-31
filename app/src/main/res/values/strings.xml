@@ -27,8 +27,6 @@
     <string name="msg_partial_downloaded">Partially downloaded: </string>
     <string name="msg_not_downloaded">Not downloaded</string>
     <string name="title_confirm_download">Confirm download</string>
-    <string name="msg_confirm_download">Download Minecraft %1$s (%2$s)?</string>
-    <string name="msg_confirm_resume">Minecraft %1$s has %2$s downloaded. Continue?</string>
     <string name="msg_confirm_redownload">Minecraft %1$s is already downloaded. Download again?</string>
     <string name="btn_open_download_page">Download list</string>
     <string name="title_download_page">Downloaded files</string>
@@ -255,8 +253,6 @@
     <string name="err_details">Details.</string>
     <string name="err_stack_top">Top of stack:\n</string>
     <string name="err_fail"> Failure.</string>
-    <string name="err_failed_nl">failed:\n</string>
-    <string name="err_read_failed">Read failed:</string>
     <string name="err_injection_failed">⚠️ Injection failed:</string>
     <string name="err_open_fm_failed">Failed to open file manager:</string>
     <string name="err_cache_sign_failed">❌ Failed to cache signature file:</string>
@@ -322,8 +318,6 @@
     <string name="err_parse_not_axml">bytes), cannot be valid AXML.</string>
     <string name="err_parse_out_of_bounds">Data out of bounds.</string>
     <string name="err_parse_expect_0003">, expecting 0x0003).</string>
-    <string name="err_parse_expect_0002">, Expected: 0x0002).</string>
-    <string name="err_parse_expect_0x0003">, Expected: 0x0003).</string>
     <string name="err_parse_file_size">File size:</string>
     <string name="err_parse_looking_for">Looking for:</string>
     <string name="err_parse_raw_value_index">rawValueIndex:</string>
@@ -333,8 +327,6 @@
     <string name="err_parse_total_entries">Total number of entries in APK:</string>
     <string name="err_parse_chunk_count">Traverse the number of chunks:</string>
     <string name="err_parse_pool_range">String pool range exceeded (size:</string>
-    <string name="err_parse_slots">Available slots:</string>
-    <string name="err_parse_coding">coding:</string>
     <string name="err_parse_http">HTTP</string>
     <string name="err_parse_sources"> sources)</string>
     <string name="err_parse_manifest_null">[Manifest parsing] The data is null.</string>
@@ -352,25 +344,14 @@
     <string name="err_parse_manifest_tag_missing">[Manifest parsing] Manifest tag not found. \n</string>
     <string name="err_parse_manifest_empty">[Manifest] AndroidManifest.xml data is empty or too small and cannot be processed.</string>
     <string name="err_parse_manifest_invalid">[Manifest] AndroidManifest.xml is not valid binary AXML (Header type code: 0x</string>
-    <string name="err_parse_manifest_nopool">[Manifest] The string pool (StringPool chunk) was not found in AndroidManifest.xml, and the structure is abnormal.</string>
-    <string name="err_parse_manifest_clone_len">[Manifest] Coexisting package name length (</string>
     <string name="err_parse_manifest_nopkg">[Manifest] No package name string that needs to be replaced was found in the AndroidManifest.xml string pool. \n</string>
     <string name="err_parse_arsc_empty">[ARSC] The resources.arsc data is empty or too small to be processed.</string>
     <string name="err_parse_arsc_invalid">[ARSC] resources.arsc is not a valid resource table file (Header type code: 0x</string>
-    <string name="err_parse_arsc_clone_len">[ARSC] Coexistence package name length (</string>
     <string name="err_parse_arsc_pkg_missing">[ARSC] Package name \" not found in resources.arsc</string>
-    <string name="err_parse_pool_zero">[StringPool] The number of strings is 0 and cannot be replaced.</string>
-    <string name="err_parse_pool_nospace">[StringPool] replacement failed, insufficient space:\n</string>
-    <string name="err_parse_pool_read">[StringPool] When reading a string, there is</string>
     <string name="err_io_uri_null">[IO] Uri is null, file cannot be copied.</string>
     <string name="err_io_open_stream">[IO] Unable to open input stream for selected file:</string>
     <string name="err_io_empty_stream">[IO] getContentResolver() returns an empty stream and cannot read the file:</string>
     <string name="err_io_copy">[IO] Error copying file stream\n</string>
-    <string name="err_parse_utf8_too_long">UTF-8 string length is too large to encode.</string>
-    <string name="err_parse_utf16_too_long">UTF-16 string length is too large to encode.</string>
-    <string name="err_parse_utf16_nospace">Fixed UTF-16 field running out of space.</string>
-    <string name="err_parse_old_pkg">Old package name:</string>
-    <string name="err_parse_new_pkg">\nNew package name:</string>
     <string name="err_sign_unknown">unknown signature</string>
     <string name="err_so_unknown">Unknown SO Type</string>
 
@@ -379,16 +360,10 @@
     <string name="fmt_bytes"> Bytes</string>
     <string name="fmt_bytes_nl">Bytes\n</string>
     <string name="fmt_bytes_actual"> Bytes, actual</string>
-    <string name="fmt_string_index">String#</string>
     <string name="fmt_offset_hex">(Offset: 0x</string>
-    <string name="fmt_length_open">\" (length</string>
     <string name="fmt_target_open">Target: \"</string>
-    <string name="fmt_original_open">Original text: \"</string>
     <string name="fmt_package_chunk">\" Package chunk.\n</string>
     <string name="fmt_derived_strings">and its derived strings. \n</string>
-    <string name="fmt_inplace_too_long">), in-place modification is not allowed to be longer.</string>
-    <string name="fmt_inplace_too_long_nl">), in-place modification is not allowed to be longer. \n</string>
-    <string name="fmt_exceeds_orig_len">) exceeds the length of the original package name (</string>
     <string name="fmt_target">Target:</string>
     <string name="fmt_sources_available"> download sources available</string>
     <string name="fmt_current_version">Current version.</string>
@@ -429,7 +404,6 @@
     <string name="msg_download_cancelled">Cancelled %1$s</string>
     <string name="hint_threads_custom_no_max">≥%1$d</string>
     <string name="btn_done">Done</string>
-    <string name="err_no_mirror_hint">No mirror is available for this version yet (cloud share / relay / direct link). Try again once the upstream source adds one.</string>
     <string name="btn_delete">Delete</string>
     <string name="title_cloud_delete">Delete download</string>
     <string name="msg_cloud_delete_confirm">Delete %1$s? Downloaded data will be removed.</string>
@@ -437,4 +411,7 @@
     <string name="btn_theme_follow_system">Follow system</string>
     <string name="btn_theme_light">Light</string>
     <string name="btn_theme_dark">Dark</string>
+    <string name="err_dex_process">DEX processing failed: </string>
+    <string name="err_parse_manifest_write">[Manifest] Failed to write the modified manifest: </string>
+    <string name="err_parse_arsc_write">[ARSC] Failed to write the modified resource table: </string>
 </resources>

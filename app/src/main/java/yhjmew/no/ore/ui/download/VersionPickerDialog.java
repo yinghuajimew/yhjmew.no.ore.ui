@@ -8,8 +8,6 @@ import yhjmew.no.ore.ui.R;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
-import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.text.Editable;
@@ -37,7 +35,7 @@ import java.util.List;
  *   <li>只显示正式版，测试版一律不列 —— SO 不支持测试版；</li>
  *   <li>最低 1.21，更低的版本没有对应特征码；</li>
  *   <li>镜像来自版本源给的 {@code link} 字段，可能是 OneDrive 中转、
- *       夸克 / UC / 光鸭 / 123 的分享，也可能是直链 —— 由 MirrorLink 统一识别。</li>
+ *       夸克 / UC 的分享，也可能是直链 —— 由 MirrorLink 统一识别。</li>
  * </ul>
  *
  * <p>点某个版本后先让用户选下载来源，再开下 —— 一个包 700MB+，误触代价太大。
@@ -595,11 +593,11 @@ public final class VersionPickerDialog {
     /**
      * 这个版本有哪些网盘镜像，用短标签拼起来。
      *
-     * <p>用短名（夸克 / UC / 光鸭 / 123），不用「夸克网盘」这种全称 ——
-     * 第二行本来就不宽，四个镜像全称会挤到换行。
+     * <p>用短名（夸克 / UC），不用「夸克网盘」这种全称 ——
+     * 第二行本来就不宽，全称会挤到换行。
      */
     /**
-     * 版本 → 镜像短名（「123 / 夸克 / 中转」）。
+     * 版本 → 镜像短名（「夸克 / 中转」）。
      *
      * <p>每行都会调它，而 ListView 滚动时 getView 会被反复触发 ——
      * 每次都重新跑 MirrorLink.of()（解析 5 组 JSON、4 次正则匹配）
@@ -686,61 +684,5 @@ public final class VersionPickerDialog {
             return activity.getString(R.string.msg_arch_arm64);
         }
         return "32-bit (armv7)";
-    }
-
-    /**
-     * 这个版本没有任何可用镜像时的提示。
-     *
-     * <p>以前这里说「应用内只能走 OneDrive，其余网盘需登录」—— 那是
-     * 只接了 OneDrive 时的文案，现在四家网盘都接了，这句话会误导用户
-     * 以为应用不支持其它网盘。
-     */
-    private void confirmDownload(final VersionRepo.Entry e) {
-        // 只要有任何一条可用镜像（直链 / 网盘分享 / OpenList slug）就允许下
-        if (MirrorLink.of(e).isEmpty()) {
-            new AlertDialog.Builder(activity)
-                    .setTitle(activity.getString(R.string.err_no_download_link))
-                    .setMessage(activity.getString(R.string.err_no_mirror_hint))
-                    .setPositiveButton(activity.getString(R.string.btn_ok), null)
-                    .show();
-            return;
-        }
-
-        // 磁盘状态在 render() 时一次算好，这里只查表 ——
-        // 每行现算会触发上千次 stat，主线程扛不住
-        Long cached = diskSizes.get(e.versionAll);
-        long onDisk = cached == null ? -1L : cached.longValue();
-        boolean downloaded = onDisk > 0
-                && GameDownloader.targetFile(activity, e.versionAll).isFile();
-        long partial = (onDisk > 0 && !downloaded) ? onDisk : 0;
-
-        String msg;
-        if (downloaded) {
-            msg = activity.getString(R.string.msg_confirm_redownload, e.versionAll);
-        } else if (partial > 0) {
-            msg = activity.getString(R.string.msg_confirm_resume,
-                    e.versionAll, GameDownloader.fmt(partial));
-        } else {
-            msg = activity.getString(R.string.msg_confirm_download, e.versionAll, e.fileSize);
-        }
-
-        new AlertDialog.Builder(activity)
-                .setTitle(activity.getString(R.string.title_confirm_download))
-                .setMessage(msg)
-                .setPositiveButton(activity.getString(R.string.btn_download_now),
-                        new DialogInterface.OnClickListener() {
-                            @Override
-                            public void onClick(DialogInterface d, int w) {
-                                // 收起版本列表：接下来是下载页，两层对话框叠着没法操作
-                                if (dialogRef != null && dialogRef.isShowing()) {
-                                    dialogRef.dismiss();
-                                }
-                                if (listener != null) {
-                                    listener.onDownloadRequested(e);
-                                }
-                            }
-                        })
-                .setNegativeButton(activity.getString(R.string.btn_cancel), null)
-                .show();
     }
 }

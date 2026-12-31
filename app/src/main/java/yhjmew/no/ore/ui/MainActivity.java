@@ -46,7 +46,6 @@ import yhjmew.no.ore.ui.update.UpdateManager;
 import yhjmew.no.ore.ui.utils.LanguageUtils;
 import yhjmew.no.ore.ui.utils.Utils;
 
-// TODO: 2026/12/13 深色模式支持 
 @SuppressLint("SetTextI18n")
 public class MainActivity extends AppCompatActivity {
     private static final int REQUEST_CODE_PERMISSION_STORAGE = 100;
@@ -91,7 +90,6 @@ public class MainActivity extends AppCompatActivity {
     private PackageDetector packageDetector;
     private ApkProcessor apkProcessor;
     private UpdateManager updateManager;
-    private ProgressDialog downloadProgressDialog;
     private File pendingInstallApk = null;
 
     private ActivityMainBinding binding;
@@ -1083,7 +1081,7 @@ public class MainActivity extends AppCompatActivity {
         // ---------- 下载并发 ----------
         // 三个独立选项，各自一个 ThreadPicker：
         //   1. 通用分片数  —— OpenList / 直链那种不限速链路，4 段足够
-        //   2. 网盘分片数  —— 夸克/UC/光鸭等，单连接限速严重，默认 32
+        //   2. 网盘分片数  —— 夸克/UC，单连接限速严重，默认 128
         //   3. 同时下载数  —— 受内存和磁盘 IO 限制，默认 3
         // 原来是一个值管所有，网盘下载被 4 段卡死，跑不满带宽。
 
@@ -1119,8 +1117,8 @@ public class MainActivity extends AppCompatActivity {
 
         if (chineseUi) {
             // ---------- 网盘账号 ----------
-            // 四家的直链都要求登录态（实测：夸克/UC 回 31001，光鸭看分享者设置，
-            // 123 必须先转存）。所以这里给出登录/登出入口，并显示当前状态。
+            // 夸克/UC 的直链都要求登录态（实测不带 cookie 回 31001）。
+            // 所以这里给出登录/登出入口，并显示当前状态。
             View loginDivider = new View(this);
             android.widget.LinearLayout.LayoutParams ldp =
                     new android.widget.LinearLayout.LayoutParams(
@@ -1704,114 +1702,6 @@ public class MainActivity extends AppCompatActivity {
                 .setMessage(descs[checked])
                 .show();
     }
-/*
-    private View buildLanguageRow(final Runnable closeHost) {
-        final float density = getResources().getDisplayMetrics().density;
-        final boolean[] expanded = {false};
-
-        final android.widget.LinearLayout wrap = new android.widget.LinearLayout(this);
-        wrap.setOrientation(android.widget.LinearLayout.VERTICAL);
-
-        // 触发这一行：左边标题，右边当前语言
-        final android.widget.LinearLayout header = new android.widget.LinearLayout(this);
-        header.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-        header.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        int hp = (int) (4 * density);
-        header.setPadding(0, hp, 0, hp);
-
-        android.widget.TextView tvTitle = new android.widget.TextView(this);
-        tvTitle.setText(getString(R.string.title_language));
-        tvTitle.setTextSize(15f);
-        tvTitle.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
-        tvTitle.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
-                0, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        header.addView(tvTitle);
-
-        final int current = AppLocale.getMode(this);
-
-        final android.widget.TextView tvValue = new android.widget.TextView(this);
-        tvValue.setText(getString(AppLocale.modeLabelRes(current)) + "  ▾");
-        tvValue.setTextSize(14f);
-        tvValue.setTextColor(android.graphics.Color.parseColor("#666666"));
-        header.addView(tvValue);
-
-        wrap.addView(header);
-
-        // 展开区
-        final android.widget.LinearLayout options = new android.widget.LinearLayout(this);
-        options.setOrientation(android.widget.LinearLayout.VERTICAL);
-        options.setVisibility(View.GONE);
-
-        final int[] modes = {
-                AppLocale.MODE_SYSTEM,
-                AppLocale.MODE_ZH_CN,
-                AppLocale.MODE_ZH_TW,
-                AppLocale.MODE_ZH_HK,
-                AppLocale.MODE_EN
-        };
-
-        // 跟随系统时把系统实际给的 Locale 显示出来，方便排查"为什么是这句语言"
-        String sysHint = current == AppLocale.MODE_SYSTEM
-                ? " (" + Locale.getDefault() + ")"
-                : "";
-
-        for (int i = 0; i < modes.length; i++) {
-            final int mode = modes[i];
-
-            final android.widget.TextView row = new android.widget.TextView(this);
-            String label = getString(AppLocale.modeLabelRes(mode));
-            if (mode == AppLocale.MODE_SYSTEM) {
-                label += sysHint;
-            }
-            row.setText(label);
-            row.setTextSize(14f);
-            int rp = (int) (8 * density);
-            row.setPadding((int) (12 * density), rp, rp, rp);
-            row.setTextColor(androidx.core.content.ContextCompat.getColor(this, R.color.on_surface));
-            row.setBackgroundColor(mode == current
-                    ? android.graphics.Color.parseColor("#F0F0F0")
-                    : android.graphics.Color.TRANSPARENT);
-            row.setTypeface(null, mode == current
-                    ? android.graphics.Typeface.BOLD
-                    : android.graphics.Typeface.NORMAL);
-
-            row.setOnClickListener(v -> {
-                if (mode == AppLocale.getMode(MainActivity.this)) {
-                    options.setVisibility(View.GONE);
-                    expanded[0] = false;
-                    return;
-                }
-                AppLocale.setMode(MainActivity.this, mode);
-                if (closeHost != null) {
-                    closeHost.run();
-                }
-                AppLocale.apply(MainActivity.this);
-                yhjmew.no.ore.ui.download.MirrorLink.setCloudEnabled(
-                        yhjmew.no.ore.ui.utils.AppLocale.isChinese(MainActivity.this));
-                try {
-                    recreate();
-                } catch (Throwable t) {
-                    Intent restart = new Intent(MainActivity.this, MainActivity.class);
-                    restart.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP
-                            | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    startActivity(restart);
-                    finish();
-                }
-            });
-            options.addView(row);
-        }
-
-        wrap.addView(options);
-
-        header.setOnClickListener(v -> {
-            expanded[0] = !expanded[0];
-            options.setVisibility(expanded[0] ? View.VISIBLE : View.GONE);
-            tvValue.setText(getString(AppLocale.modeLabelRes(current))
-                    + (expanded[0] ? "  ▴" : "  ▾"));
-        });
-
-        return wrap;
-    }*/
 
     private void showAboutDialog() {
         LinearLayout container = new android.widget.LinearLayout(this);
@@ -1894,18 +1784,6 @@ public class MainActivity extends AppCompatActivity {
 
         final android.app.AlertDialog[] dialogRef = new android.app.AlertDialog[1];
 
-        // 语言：低频设置，收在关于页里，点一下展开成列表
-   /*     android.widget.LinearLayout langRow = (android.widget.LinearLayout) buildLanguageRow(
-                new Runnable() {
-                    @Override
-                    public void run() {
-                        if (dialogRef[0] != null && dialogRef[0].isShowing()) {
-                            dialogRef[0].dismiss();
-                        }
-                    }
-                });
-        container.addView(langRow);
-*/
         // 包一层 ScrollView：展开语言列表 + 小屏大字时内容会超高
         android.widget.ScrollView aboutScroll = new android.widget.ScrollView(this);
         aboutScroll.addView(container);
@@ -2208,18 +2086,15 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onDownloadProgress(int progress, int max) {
-                updateDownloadProgress(progress, max);
             }
 
             @Override
             public void onDownloadComplete(File apkFile) {
-                dismissDownloadProgress();
                 showInstallDialog(apkFile);
             }
 
             @Override
             public void onDownloadError(String error) {
-                dismissDownloadProgress();
                 showErrorDialog(getString(R.string.err_update_failed), error);
             }
 
@@ -2233,33 +2108,6 @@ public class MainActivity extends AppCompatActivity {
                 showForceUpdateDialog(newVersion, currentVersion, minVersion, sources, changelog);
             }
         }, isManual);  // ← 传递检查类型
-    }
-
-    private void showDownloadProgress() {
-        downloadProgressDialog = new ProgressDialog(this);
-        downloadProgressDialog.setTitle(getString(R.string.log_downloading));
-        downloadProgressDialog.setMessage(getString(R.string.log_ready_download));
-        downloadProgressDialog.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
-        downloadProgressDialog.setCancelable(false);
-        downloadProgressDialog.setMax(100);
-        downloadProgressDialog.show();
-    }
-
-    private void updateDownloadProgress(int progress, int max) {
-        if (downloadProgressDialog != null && downloadProgressDialog.isShowing()) {
-            downloadProgressDialog.setMax(max);
-            downloadProgressDialog.setProgress(progress);
-
-            int percent = max > 0 ? (int) ((progress * 100.0f) / max) : 0;
-            downloadProgressDialog.setMessage(getString(R.string.log_downloaded) + percent + "% (" +
-                    formatFileSize(progress) + " / " + formatFileSize(max) + ")");
-        }
-    }
-
-    private void dismissDownloadProgress() {
-        if (downloadProgressDialog != null && downloadProgressDialog.isShowing()) {
-            downloadProgressDialog.dismiss();
-        }
     }
 
     private void showInstallDialog(final File apkFile) {
@@ -2365,12 +2213,6 @@ public class MainActivity extends AppCompatActivity {
                             }
                         })
                 .show();
-    }
-
-    private String formatFileSize(long bytes) {
-        if (bytes < 1024) return bytes + " B";
-        if (bytes < 1024 * 1024) return String.format("%.2f KB", bytes / 1024.0);
-        return String.format("%.2f MB", bytes / (1024.0 * 1024.0));
     }
 
     /**

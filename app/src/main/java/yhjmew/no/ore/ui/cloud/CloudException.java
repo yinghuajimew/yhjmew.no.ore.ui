@@ -49,8 +49,4 @@ public class CloudException extends Exception {
         return detail;
     }
 
-    /** 是否值得自动重试一次 */
-    public boolean retryable() {
-        return reason == Reason.RATE_LIMITED || reason == Reason.NETWORK;
-    }
 }

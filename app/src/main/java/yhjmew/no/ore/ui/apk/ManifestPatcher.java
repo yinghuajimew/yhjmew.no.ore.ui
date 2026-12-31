@@ -1,25 +1,28 @@
 package yhjmew.no.ore.ui.apk;
 
 import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
 
 import android.content.Context;
 
-import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import com.reandroid.arsc.chunk.TableBlock;
+import com.reandroid.arsc.chunk.PackageBlock;
+import com.reandroid.arsc.chunk.xml.AndroidManifestBlock;
+import com.reandroid.arsc.chunk.xml.ResXmlAttribute;
+import com.reandroid.arsc.chunk.xml.ResXmlElement;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.Iterator;
 
+/**
+ * 修改 APK 里的包名：AndroidManifest.xml（二进制 XML）和 resources.arsc。
+ *
+ * <p>走的是 {@code io.github.reandroid:ARSCLib}：把二进制结构解析出来，改完
+ * 再整体写回。之前是自己手工解析 chunk + 原地替换字符串池 —— 那条路要求新
+ * 包名不能比旧包名长（{@code com.mojang.minecraftpe} 22 个字符封顶）。
+ * 现在重写整个文件，没有这个限制。
+ */
 public class ManifestPatcher {
-
-    private static final int RES_XML_TYPE = 0x0003;
-    private static final int RES_STRING_POOL_TYPE = 0x0001;
-    private static final int RES_TABLE_TYPE = 0x0002;
-    private static final int RES_TABLE_PACKAGE_TYPE = 0x0200;
-    private static final int UTF8_FLAG = 0x00000100;
 
     private Context context;
 
@@ -28,354 +31,132 @@ public class ManifestPatcher {
     }
 
     /**
-     * 修改 AndroidManifest.xml 中的包名
+     * 把二进制 AndroidManifest.xml 里的包名换成新的。
+     *
+     * <p>不止替换 {@code <manifest package="...">}，还要替换几个由包名派生
+     * 出来的组件名 —— 它们写在属性值里，形式是 {@code 旧包名.xxx}。漏掉这些
+     * 的话 FileProvider 之类的组件会找不到类。
      */
     public byte[] patchBinaryManifest(byte[] manifestData, String oldPkg, String newPkg) throws Exception {
         if (manifestData == null || manifestData.length < 8) {
             throw new Exception(context.getString(R.string.err_parse_manifest_empty));
         }
 
-        if (newPkg.length() > oldPkg.length()) {
-            throw new Exception(context.getString(R.string.err_parse_manifest_clone_len) + newPkg.length() + context.getString(R.string.fmt_exceeds_orig_len)
-                    + oldPkg.length() + context.getString(R.string.fmt_inplace_too_long_nl)
-                    + context.getString(R.string.err_parse_old_pkg) + oldPkg + context.getString(R.string.err_parse_new_pkg) + newPkg);
-        }
-
-        byte[] result = manifestData.clone();
-
-        if (Utils.readU16(result, 0) != RES_XML_TYPE) {
+        AndroidManifestBlock manifest;
+        try {
+            manifest = AndroidManifestBlock.load(new ByteArrayInputStream(manifestData));
+        } catch (Exception e) {
             throw new Exception(context.getString(R.string.err_parse_manifest_invalid)
-                    + Integer.toHexString(Utils.readU16(result, 0)) + context.getString(R.string.err_parse_expect_0x0003));
+                    + e.getMessage(), e);
         }
 
-        Map<String, String> replacements = new LinkedHashMap<>();
-        replacements.put(oldPkg, newPkg);
-        replacements.put(oldPkg + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
-                newPkg + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION");
-        replacements.put(oldPkg + ".fileprovider", newPkg + ".fileprovider");
-        replacements.put(oldPkg + ".firebaseinitprovider", newPkg + ".firebaseinitprovider");
-        replacements.put(oldPkg + ".androidx-startup", newPkg + ".androidx-startup");
+        int replacedCount = 0;
 
-        int xmlSize = Utils.readU32(result, 4);
-        int offset = Utils.readU16(result, 2);
-        if (offset <= 0) offset = 8;
-
-        int replacedCount = -1;
-
-        while (offset + 8 <= result.length && offset < xmlSize) {
-            int chunkType = Utils.readU16(result, offset);
-            int chunkSize = Utils.readU32(result, offset + 4);
-
-            if (chunkSize <= 0) break;
-
-            if (chunkType == RES_STRING_POOL_TYPE) {
-                replacedCount = patchStringPoolChunk(result, offset, replacements);
-                break;
-            }
-
-            offset += chunkSize;
+        // 1) <manifest package="...">
+        String currentPkg = manifest.getPackageName();
+        if (oldPkg.equals(currentPkg)) {
+            manifest.setPackageName(newPkg);
+            replacedCount++;
         }
 
-        if (replacedCount < 0) {
-            throw new Exception(context.getString(R.string.err_parse_manifest_nopool));
+        // 2) 派生出来的组件名（属性值形式是「旧包名.xxx」）
+        ResXmlElement root = manifest.getManifestElement();
+        if (root != null) {
+            replacedCount += replaceInElement(root, oldPkg, newPkg);
         }
 
         if (replacedCount == 0) {
             throw new Exception(context.getString(R.string.err_parse_manifest_nopkg)
-                    + context.getString(R.string.err_parse_looking_for) + oldPkg + context.getString(R.string.fmt_derived_strings)
+                    + context.getString(R.string.err_parse_looking_for) + oldPkg
+                    + context.getString(R.string.fmt_derived_strings)
                     + context.getString(R.string.err_why_apk_pkg));
         }
 
-        return result;
+        // 改完属性必须 refreshFull() 同步内部状态 —— 否则写出的数据是坏的，
+        // 再解析会报 "Unexpected chunk Unknown type=0x0063"。
+        manifest.refreshFull();
+
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            manifest.writeBytes(out);
+            return out.toByteArray();
+        } catch (Exception e) {
+            throw new Exception(context.getString(R.string.err_parse_manifest_write)
+                    + e.getMessage(), e);
+        }
     }
 
     /**
-     * 修改 resources.arsc 中的包名
+     * 把 resources.arsc 里记录包名的字段换成新的。
+     *
+     * <p>包名在 package chunk 的头部（固定 256 字节的槽位）。ARSCLib 会整体
+     * 重写资源表，长度不再受限。
      */
     public byte[] patchResourcesArsc(byte[] arscData, String oldPkg, String newPkg) throws Exception {
         if (arscData == null || arscData.length < 8) {
             throw new Exception(context.getString(R.string.err_parse_arsc_empty));
         }
 
-        if (newPkg.length() > oldPkg.length()) {
-            throw new Exception(context.getString(R.string.err_parse_arsc_clone_len) + newPkg.length() + context.getString(R.string.fmt_exceeds_orig_len)
-                    + oldPkg.length() + context.getString(R.string.fmt_inplace_too_long));
-        }
-
-        byte[] result = arscData.clone();
-
-        if (Utils.readU16(result, 0) != RES_TABLE_TYPE) {
+        TableBlock table;
+        try {
+            table = new TableBlock();
+            table.readBytes(new ByteArrayInputStream(arscData));
+        } catch (Exception e) {
             throw new Exception(context.getString(R.string.err_parse_arsc_invalid)
-                    + Integer.toHexString(Utils.readU16(result, 0)) + context.getString(R.string.err_parse_expect_0002));
+                    + e.getMessage(), e);
         }
 
-        int tableSize = Utils.readU32(result, 4);
-        int headerSize = Utils.readU16(result, 2);
-        int offset = headerSize;
         boolean found = false;
-
-        while (offset + 8 <= result.length && offset < tableSize) {
-            int chunkType = Utils.readU16(result, offset);
-            int chunkSize = Utils.readU32(result, offset + 4);
-
-            if (chunkSize <= 0) break;
-
-            if (chunkType == RES_TABLE_PACKAGE_TYPE) {
-                String packageName = readFixedUtf16String(result, offset + 12, 128);
-                if (oldPkg.equals(packageName)) {
-                    writeFixedUtf16String(result, offset + 12, 128, newPkg);
+        try {
+            Iterator<PackageBlock> packages = table.getPackages();
+            while (packages.hasNext()) {
+                PackageBlock pkg = packages.next();
+                if (oldPkg.equals(pkg.getName())) {
+                    pkg.setName(newPkg);
                     found = true;
                 }
             }
-
-            offset += chunkSize;
+        } catch (Exception e) {
+            throw new Exception(context.getString(R.string.err_parse_arsc_invalid)
+                    + e.getMessage(), e);
         }
 
         if (!found) {
-            throw new Exception(context.getString(R.string.err_parse_arsc_pkg_missing) + oldPkg + context.getString(R.string.fmt_package_chunk)
+            throw new Exception(context.getString(R.string.err_parse_arsc_pkg_missing) + oldPkg
+                    + context.getString(R.string.fmt_package_chunk)
                     + context.getString(R.string.err_why_arsc_pkg));
         }
 
-        return result;
-    }
+        // 和 Manifest 一样：改完名字要同步内部状态再写出
+        table.refreshFull();
 
+        try {
+            return table.getBytes();
+        } catch (Exception e) {
+            throw new Exception(context.getString(R.string.err_parse_arsc_write)
+                    + e.getMessage(), e);
+        }
+    }
 
     /**
-     * 修改字符串池 chunk
+     * 把属性值里的「旧包名.xxx」换成「新包名.xxx」。
+     *
+     * <p>recursiveAttributes() 已经把整棵树的属性都列出来了，不用自己递归。
      */
-    private int patchStringPoolChunk(byte[] data, int chunkOffset, Map<String, String> replacements)
-            throws Exception {
-        int stringCount = Utils.readU32(data, chunkOffset + 8);
-        int flags = Utils.readU32(data, chunkOffset + 16);
-        int stringsStart = Utils.readU32(data, chunkOffset + 20);
-        int stylesStart = Utils.readU32(data, chunkOffset + 24);
-        int headerSize = Utils.readU16(data, chunkOffset + 2);
-        int chunkSize = Utils.readU32(data, chunkOffset + 4);
-
-        boolean isUtf8 = (flags & UTF8_FLAG) != 0;
-
-        if (stringCount <= 0) {
-            throw new Exception(context.getString(R.string.err_parse_pool_zero));
-        }
-
-        int[] stringOffsets = new int[stringCount];
-        int offsetsBase = chunkOffset + headerSize;
-
-        for (int i = 0; i < stringCount; i++) {
-            stringOffsets[i] = Utils.readU32(data, offsetsBase + i * 4);
-        }
-
-        int stringDataStart = chunkOffset + stringsStart;
-        int stringDataEnd = (stylesStart != 0) ? (chunkOffset + stylesStart) : (chunkOffset + chunkSize);
-
-        int replaceCount = 0;
-        int failCount = 0;
-        StringBuilder failDetail = new StringBuilder();
-
-        for (int i = 0; i < stringCount; i++) {
-            int relOffset = stringOffsets[i];
-            int absOffset = stringDataStart + relOffset;
-
-            if (absOffset < 0 || absOffset >= data.length) {
+    @SuppressWarnings("unchecked")
+    private int replaceInElement(ResXmlElement element, String oldPkg, String newPkg) {
+        int count = 0;
+        Iterator<ResXmlAttribute> attrs = (Iterator<ResXmlAttribute>) element.recursiveAttributes();
+        while (attrs.hasNext()) {
+            ResXmlAttribute attr = attrs.next();
+            String value = attr.getValueAsString();
+            if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
             }
-
-            String currentValue;
-            try {
-                if (isUtf8) {
-                    currentValue = readUtf8String(data, absOffset);
-                } else {
-                    currentValue = readUtf16String(data, absOffset);
-                }
-            } catch (Exception e) {
-                failCount++;
-                if (failDetail.length() < 200) {
-                    failDetail.append(context.getString(R.string.fmt_string_index) + i + context.getString(R.string.err_read_failed) + e.getMessage() + "; ");
-                }
-                continue;
-            }
-
-            String newValue = replacements.get(currentValue);
-            if (newValue == null || currentValue.equals(newValue)) {
-                continue;
-            }
-
-            int available = findAvailableStringSlot(stringOffsets, relOffset, stringDataEnd - stringDataStart);
-            boolean success;
-
-            if (isUtf8) {
-                success = writeUtf8StringInPlace(data, absOffset, available, newValue);
-            } else {
-                success = writeUtf16StringInPlace(data, absOffset, available, newValue);
-            }
-
-            if (!success) {
-                throw new Exception(context.getString(R.string.err_parse_pool_nospace)
-                        + context.getString(R.string.fmt_original_open) + currentValue + context.getString(R.string.fmt_length_open) + currentValue.length() + ")\n"
-                        + context.getString(R.string.fmt_target_open) + newValue + context.getString(R.string.fmt_length_open) + newValue.length() + ")\n"
-                        + context.getString(R.string.err_parse_slots) + available + context.getString(R.string.fmt_bytes_nl)
-                        + context.getString(R.string.err_parse_coding) + (isUtf8 ? "UTF-8" : "UTF-16"));
-            }
-
-            replaceCount++;
+            String replaced = newPkg + value.substring(oldPkg.length());
+            attr.setValueAsString(replaced);
+            count++;
         }
-
-        if (failCount > 0) {
-            throw new Exception(context.getString(R.string.err_parse_pool_read) + failCount + context.getString(R.string.err_failed_nl) + failDetail.toString());
-        }
-
-        return replaceCount;
-    }
-
-    private int findAvailableStringSlot(int[] offsets, int currentOffset, int stringDataSize) {
-        int nextOffset = stringDataSize;
-
-        for (int i = 0; i < offsets.length; i++) {
-            int off = offsets[i];
-            if (off > currentOffset && off < nextOffset) {
-                nextOffset = off;
-            }
-        }
-
-        return nextOffset - currentOffset;
-    }
-
-    private String readUtf8String(byte[] data, int offset) throws Exception {
-        int[] charLenInfo = decodeLengthUtf8(data, offset);
-        int pos = offset + charLenInfo[1];
-
-        int[] byteLenInfo = decodeLengthUtf8(data, pos);
-        pos += byteLenInfo[1];
-
-        int byteLen = byteLenInfo[0];
-        return new String(data, pos, byteLen, "UTF-8");
-    }
-
-    private String readUtf16String(byte[] data, int offset) throws Exception {
-        int[] lenInfo = decodeLengthUtf16(data, offset);
-        int pos = offset + lenInfo[1];
-        int charLen = lenInfo[0];
-        return new String(data, pos, charLen * 2, "UTF-16LE");
-    }
-
-    private boolean writeUtf8StringInPlace(byte[] data, int offset, int available, String value)
-            throws Exception {
-        byte[] utf8 = value.getBytes("UTF-8");
-        byte[] charLen = encodeLengthUtf8(value.length());
-        byte[] byteLen = encodeLengthUtf8(utf8.length);
-
-        int total = charLen.length + byteLen.length + utf8.length + 1;
-        if (total > available) {
-            return false;
-        }
-
-        Arrays.fill(data, offset, offset + available, (byte) 0);
-
-        int pos = offset;
-        System.arraycopy(charLen, 0, data, pos, charLen.length);
-        pos += charLen.length;
-
-        System.arraycopy(byteLen, 0, data, pos, byteLen.length);
-        pos += byteLen.length;
-
-        System.arraycopy(utf8, 0, data, pos, utf8.length);
-        pos += utf8.length;
-
-        data[pos] = 0;
-        return true;
-    }
-
-    private boolean writeUtf16StringInPlace(byte[] data, int offset, int available, String value)
-            throws Exception {
-        byte[] utf16 = value.getBytes("UTF-16LE");
-        byte[] charLen = encodeLengthUtf16(value.length());
-
-        int total = charLen.length + utf16.length + 2;
-        if (total > available) {
-            return false;
-        }
-
-        Arrays.fill(data, offset, offset + available, (byte) 0);
-
-        int pos = offset;
-        System.arraycopy(charLen, 0, data, pos, charLen.length);
-        pos += charLen.length;
-
-        System.arraycopy(utf16, 0, data, pos, utf16.length);
-        pos += utf16.length;
-
-        data[pos] = 0;
-        data[pos + 1] = 0;
-        return true;
-    }
-
-    private int[] decodeLengthUtf8(byte[] data, int offset) {
-        int first = data[offset] & 0xFF;
-        if ((first & 0x80) == 0) {
-            return new int[]{first, 1};
-        }
-
-        int second = data[offset + 1] & 0xFF;
-        int length = ((first & 0x7F) << 8) | second;
-        return new int[]{length, 2};
-    }
-
-    private int[] decodeLengthUtf16(byte[] data, int offset) {
-        int first = Utils.readU16(data, offset);
-        if ((first & 0x8000) == 0) {
-            return new int[]{first, 2};
-        }
-
-        int second = Utils.readU16(data, offset + 2);
-        int length = ((first & 0x7FFF) << 16) | second;
-        return new int[]{length, 4};
-    }
-
-    private byte[] encodeLengthUtf8(int length) throws Exception {
-        if (length < 0x80) {
-            return new byte[]{(byte) length};
-        }
-        if (length < 0x8000) {
-            return new byte[]{
-                    (byte) (((length >> 8) & 0x7F) | 0x80),
-                    (byte) (length & 0xFF)
-            };
-        }
-        throw new Exception(context.getString(R.string.err_parse_utf8_too_long));
-    }
-
-    private byte[] encodeLengthUtf16(int length) throws Exception {
-        if (length < 0x8000) {
-            return new byte[]{
-                    (byte) (length & 0xFF),
-                    (byte) ((length >> 8) & 0xFF)
-            };
-        }
-        throw new Exception(context.getString(R.string.err_parse_utf16_too_long));
-    }
-
-    private String readFixedUtf16String(byte[] data, int offset, int maxChars) throws Exception {
-        StringBuilder sb = new StringBuilder();
-
-        for (int i = 0; i < maxChars; i++) {
-            int c = Utils.readU16(data, offset + i * 2);
-            if (c == 0) {
-                break;
-            }
-            sb.append((char) c);
-        }
-
-        return sb.toString();
-    }
-
-    private void writeFixedUtf16String(byte[] data, int offset, int maxChars, String value)
-            throws Exception {
-        if (value.length() > maxChars) {
-            throw new Exception(context.getString(R.string.err_parse_utf16_nospace));
-        }
-
-        Arrays.fill(data, offset, offset + maxChars * 2, (byte) 0);
-        byte[] utf16 = value.getBytes("UTF-16LE");
-        System.arraycopy(utf16, 0, data, offset, utf16.length);
+        return count;
     }
 }

@@ -16,7 +16,7 @@ import androidx.security.crypto.MasterKey;
  * <ul>
  *   <li>密钥在 Keystore 里，无法导出 —— 设备被 root 也只能拿到密文。</li>
  *   <li>不清空用户数据就删不掉凭证 —— 卸载时系统自动清。</li>
- *   <li>任何日志都不打印 cookie，包括异常信息（见 {@link #describe}）。</li>
+ *   <li>任何日志都不打印 cookie，包括异常信息。</li>
  *   <li>提供 {@link #clearAll()}，设置页要有对应入口。</li>
  * </ul>
  *
@@ -87,67 +87,16 @@ public final class CredentialStore {
         }
         prefs.edit()
                 .remove(KEY_PREFIX + platform.name())
-                .remove(TOKEN_PREFIX + platform.name())
                 .apply();
-    }
-
-    // ---------------------------------------------------------------- localStorage token
-
-    private static final String TOKEN_PREFIX = "token_";
-
-    /**
-     * 取 localStorage 里的登录凭据（123 的 authorToken、光鸭的 credentials）。
-     *
-     * <p>这两家的登录态不在 cookie 里，用 Bearer token。单独一个命名空间
-     * 存，避免和 cookie 混在一起。
-     */
-    /**
-     * 光鸭的设备标识。
-     *
-     * <p>必须跨运行保持一致：账号接口会拿它和 token 里的设备绑定校验，
-     * 每次随机生成就永远对不上（实测表现为带 Authorization 仍回 207）。
-     * 第一次用的时候生成一个，之后一直用同一个。
-     */
-    public String getDeviceId() {
-        if (prefs == null) {
-            return null;
-        }
-        String id = prefs.getString("device_id", null);
-        if (id == null || id.isEmpty()) {
-            id = java.util.UUID.randomUUID().toString().replace("-", "");
-            prefs.edit().putString("device_id", id).apply();
-        }
-        return id;
-    }
-
-    public String getToken(CloudLink.Platform platform) {
-        if (prefs == null) {
-            return null;
-        }
-        try {
-            String v = prefs.getString(TOKEN_PREFIX + platform.name(), null);
-            return v == null || v.isEmpty() ? null : v;
-        } catch (Exception e) {
-            prefs.edit().remove(TOKEN_PREFIX + platform.name()).apply();
-            return null;
-        }
-    }
-
-    public void saveToken(CloudLink.Platform platform, String token) {
-        if (prefs == null || token == null || token.trim().isEmpty()) {
-            return;
-        }
-        prefs.edit().putString(TOKEN_PREFIX + platform.name(), token.trim()).apply();
     }
 
     /**
      * 这家是否已登录。
      *
-     * <p>不能只看 cookie：123 和光鸭登录后 cookie 可能是空的，
-     * 真正的凭据在 token 里。也不知道 token 是什么就当成没登。
+     * <p>夸克 / UC 的登录态都在 cookie 里。
      */
     public boolean hasCredential(CloudLink.Platform platform) {
-        return get(platform) != null || getToken(platform) != null;
+        return get(platform) != null;
     }
 
     /** 设置页「清除全部登录信息」 */
@@ -162,17 +111,4 @@ public final class CredentialStore {
         return get(platform) != null;
     }
 
-    /**
-     * 给日志用的描述，绝不包含 cookie 本身。
-     *
-     * <p>只报长度和头几个字符，够判断「是不是空」「有没有更新过」，
-     * 又不至于泄露。
-     */
-    public static String describe(String cookie) {
-        if (cookie == null || cookie.isEmpty()) {
-            return "<empty>";
-        }
-        String head = cookie.length() <= 6 ? "" : cookie.substring(0, 6);
-        return "<" + cookie.length() + " chars, " + head + "…>";
-    }
 }
