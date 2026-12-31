@@ -8,7 +8,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import yhjmew.no.ore.ui.download.DownloadConfig;
 
 /**
  * 夸克网盘。UC 网盘继承本类，只覆写域名和 UA 等少量差异。

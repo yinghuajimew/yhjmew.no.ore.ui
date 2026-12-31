@@ -8,7 +8,6 @@ import yhjmew.no.ore.ui.R;
 
 import android.app.Activity;
 import android.app.AlertDialog;
-import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -688,14 +687,6 @@ public final class VersionPickerDialog {
         return "32-bit (armv7)";
     }
 
-    /**
-     * 这个版本没有任何可用镜像时的提示。
-     *
-     * <p>以前这里说「应用内只能走 OneDrive，其余网盘需登录」—— 那是
-     * 只接了 OneDrive 时的文案，现在四家网盘都接了，这句话会误导用户
-     * 以为应用不支持其它网盘。
-     */
-    private void confirmDownload(final VersionRepo.Entry e) {
         // 只要有任何一条可用镜像（直链 / 网盘分享 / OpenList slug）就允许下
         if (MirrorLink.of(e).isEmpty()) {
             new AlertDialog.Builder(activity)

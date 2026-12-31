@@ -1,7 +1,6 @@
 package yhjmew.no.ore.ui.cloud;
 
 import android.content.Context;
-import android.os.Environment;
 
 import java.io.File;
 import java.util.ArrayList;

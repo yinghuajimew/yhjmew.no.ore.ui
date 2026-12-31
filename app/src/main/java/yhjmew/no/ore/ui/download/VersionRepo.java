@@ -1,6 +1,5 @@
 package yhjmew.no.ore.ui.download;
 
-import yhjmew.no.ore.ui.R;
 import yhjmew.no.ore.ui.cloud.CloudMirrorResolver;
 
 

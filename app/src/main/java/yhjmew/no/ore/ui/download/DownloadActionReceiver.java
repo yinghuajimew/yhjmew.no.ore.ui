@@ -1,7 +1,6 @@
 package yhjmew.no.ore.ui.download;
 
 import yhjmew.no.ore.ui.MainActivity;
-import yhjmew.no.ore.ui.R;
 
 
 

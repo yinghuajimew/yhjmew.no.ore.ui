@@ -20,7 +20,6 @@ import android.os.Environment;
 import androidx.core.app.NotificationCompat;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.util.ArrayList;
@@ -28,8 +27,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
-import okhttp3.Request;
-import okhttp3.Response;
 
 public class UpdateManager {
 
@@ -161,10 +158,6 @@ public class UpdateManager {
         }).start();
     }
 
-    /**
-     * 从 URL 提取域名
-     */
-    private String getDomainName(String url) {
         try {
             java.net.URL u = new java.net.URL(url);
             return u.getHost();

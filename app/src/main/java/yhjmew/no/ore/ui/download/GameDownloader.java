@@ -17,7 +17,6 @@ import android.os.SystemClock;
 
 import java.io.File;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
@@ -279,18 +278,6 @@ public final class GameDownloader {
                 showFailedNotification(ctx, version, reason);
             }
         });
-    }
-
-    /**
-     * 还有没跑完的任务就别停服务。
-     *
-     * <p>停的时候用 {@code stopKeepNotification}：通知里还有「继续」可点，
-     * 或者刚下完要告诉用户，直接撤掉就什么都看不见了。
-     */
-    private static void maybeStopService(Context ctx) {
-        if (!hasActive()) {
-            DownloadService.stopKeepNotification(ctx);
-        }
     }
 
     /** 在跑，或者暂停着还没被丢弃 —— 这两种都得留着服务 */
