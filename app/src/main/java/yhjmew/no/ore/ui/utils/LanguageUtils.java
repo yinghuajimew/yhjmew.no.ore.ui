@@ -33,8 +33,8 @@ public class LanguageUtils {
         }
     }
 
-    /*
-     * 原AppLocale.isChines
+    /**
+     * 原AppLocale.isChinese
      */
     public static boolean isChinese() {
         LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();

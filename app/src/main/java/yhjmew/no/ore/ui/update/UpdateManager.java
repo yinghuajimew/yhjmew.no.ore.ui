@@ -1,12 +1,5 @@
 package yhjmew.no.ore.ui.update;
 
-import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.download.DownloadConfig;
-import yhjmew.no.ore.ui.download.SegmentIo;
-
-
-
-
 
 import android.app.Activity;
 import android.app.NotificationChannel;
@@ -27,6 +20,9 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
+import yhjmew.no.ore.ui.R;
+import yhjmew.no.ore.ui.download.DownloadConfig;
+import yhjmew.no.ore.ui.download.SegmentIo;
 
 public class UpdateManager {
 
@@ -143,7 +139,7 @@ public class UpdateManager {
                     try {
 
                         String json = fetchUrl(checkUrl, 10000);
-                        if (json != null && json.length() > 0) {
+                        if (json != null && !json.isEmpty()) {
                             parseUpdateResponse(json, currentVersion, isManual);
                             return;
                         }
@@ -1129,9 +1125,11 @@ public class UpdateManager {
         return true;
     }
 
-    /** 把还挂着的连接全部掐掉，read() 才会立刻返回而不是等超时 */
+    /**
+     * 把还挂着的连接全部掐掉，read() 才会立刻返回而不是等超时
+     */
     private static void abortAll(java.util.List<HttpURLConnection> conns) {
-        java.util.List<HttpURLConnection> copy;
+        List<HttpURLConnection> copy;
         synchronized (conns) {
             copy = new ArrayList<HttpURLConnection>(conns);
         }
@@ -1146,12 +1144,9 @@ public class UpdateManager {
     // 新增：通知日志
     private void notifyLog(final String message) {
         if (context instanceof Activity) {
-            ((Activity) context).runOnUiThread(new Runnable() {
-                @Override
-                public void run() {
-                    if (callback != null) {
-                        callback.onLog(message);
-                    }
+            ((Activity) context).runOnUiThread(() -> {
+                if (callback != null) {
+                    callback.onLog(message);
                 }
             });
         }

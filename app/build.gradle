@@ -66,6 +66,29 @@ dependencies {
     implementation("com.android.tools.build:apkzlib:9.5.3")
     implementation("com.android.tools.smali:smali-dexlib2:3.0.10")
 
+    // Android 二进制资源读写库（ARSCLib），读 AndroidManifest.xml 和
+    // resources.arsc，改包名后整体写回。之前是手工解析 chunk + 原地替换
+    // 字符串，新包名不能比旧包名长（com.mojang.minecraftpe 22 字符封顶）——
+    // 这个库没有限制。
+    //
+    // 用本地 jar 而不是 Maven 坐标，因为原 jar 里内嵌了 Android 系统已经
+    // 提供的类（纯 JVM 编译用的空存根）：
+    //     android/util/AttributeSet
+    //     android/content/res/XmlResourceParser
+    //     org/xmlpull/v1/XmlPullParser (+ XmlSerializer / XmlPullParserFactory / XmlPullParserException)
+    // 它们会被打进 dex 并盖掉系统的真实实现 —— FileProvider 解析 meta-data
+    // 时拿到空属性，App 启动即崩：
+    //     IllegalArgumentException: Missing android.support.FILE_PROVIDER_PATHS meta-data
+    // （R8 也会拒绝：Library class android.content.res.XmlResourceParser
+    //   implements program class org.xmlpull.v1.XmlPullParser）
+    //
+    // exclude group 拦不住 fat jar 里的类，所以把 jar 取出来删掉 android/
+    // 和 org/xmlpull/ 再放进 app/libs/。顺带删了里面的 14 个
+    // frameworks/android/*.apk（约 2.3MB 的 Android 框架资源，用不到）。
+    //
+    // 来源: io.github.reandroid:ARSCLib:1.3.5（Apache 2.0）
+    implementation files("libs/ARSCLib-1.3.5.jar")
+
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.guava:guava:33.8.0-android")
 
