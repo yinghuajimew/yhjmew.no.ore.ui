@@ -19,6 +19,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import com.android.tools.build.apkzlib.zfile.ZFiles;
+import com.android.tools.build.apkzlib.zip.AlignmentRules;
 import com.android.tools.build.apkzlib.zip.StoredEntry;
 import com.android.tools.build.apkzlib.zip.ZFile;
 import com.android.tools.build.apkzlib.zip.ZFileOptions;
@@ -244,8 +245,28 @@ public class ApkProcessor {
         }
     }
 
+
+    /**
+     * 打开 APK 时用的 ZFile 配置。
+     *
+     * <p>APK 里的 resources.arsc 必须 STORED（不压缩）且 4 字节对齐 ——
+     * targetSdk >= 30 的包被压缩会直接装不上：
+     *   INSTALL_PARSE_FAILED_RESOURCES_ARSC_COMPRESSED
+     *
+     * <p>apkzlib 默认只给 .so 做页对齐（4096），.arsc 没有规则。这里补一条
+     * 4 字节对齐。至于「不压缩」，是在 apk.add(name, is, false) 那一步指定的
+     * （第三个参数是 mayCompress）。
+     */
+    private ZFileOptions buildZFileOptions() {
+        ZFileOptions options = new ZFileOptions();
+        options.setAlignmentRule(AlignmentRules.compose(
+                options.getAlignmentRule(),
+                AlignmentRules.constantForSuffix(".arsc", 4)));
+        return options;
+    }
+
     private void injectFileIntoApk(File sourceFile, String oldPkg, String targetPkg, boolean needClone) throws Exception {
-        try (ZFile apk = ZFiles.apk(sourceFile, new ZFileOptions())) {
+        try (ZFile apk = ZFiles.apk(sourceFile, buildZFileOptions())) {
             HashSet<String> existingDexNames = new HashSet<>();
             Set<String> staleInjectedDexNames = new HashSet<>();
             Set<StoredEntry> entries = apk.entries();
@@ -321,7 +342,7 @@ public class ApkProcessor {
                             byte[] patchedBytes =
                                     manifestPatcher.patchBinaryManifest(originalBytes, oldPkg, targetPkg);
                             try (ByteArrayInputStream pis = new ByteArrayInputStream(patchedBytes)) {
-                                apk.add(name, pis);
+                                apk.add(name, pis, false);
                             }
                             manifestPatched = true;
                         }
@@ -334,7 +355,10 @@ public class ApkProcessor {
                             byte[] patchedBytes =
                                     manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
                             try (ByteArrayInputStream pis = new ByteArrayInputStream(patchedBytes)) {
-                                apk.add(name, pis);
+                                // 第三个参数是 mayCompress —— 传 false 以 STORED 存。
+                                // targetSdk >= 30 的包，resources.arsc 被压缩会直接装不上：
+                                //   INSTALL_PARSE_FAILED_RESOURCES_ARSC_COMPRESSED
+                                apk.add(name, pis, false);
                             }
                             arscPatched = true;
                         }

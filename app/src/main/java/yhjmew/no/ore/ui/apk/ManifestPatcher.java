@@ -149,6 +149,13 @@ public class ManifestPatcher {
         Iterator<ResXmlAttribute> attrs = (Iterator<ResXmlAttribute>) element.recursiveAttributes();
         while (attrs.hasNext()) {
             ResXmlAttribute attr = attrs.next();
+            // 跳过 <manifest package>：它已经由 setPackageName 改过了。
+            // 不跳过的话，新包名本身就以「旧包名.」开头（如
+            // com.mojang.minecraftpe.ghjjklyui），会被再替换一次，变成
+            // com.mojang.minecraftpe.ghjjklyui.ghjjklyui —— 和资源表对不上。
+            if ("package".equals(attr.getName())) {
+                continue;
+            }
             String value = attr.getValueAsString();
             if (value == null || !value.startsWith(oldPkg + ".")) {
                 continue;
