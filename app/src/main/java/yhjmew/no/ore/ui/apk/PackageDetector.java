@@ -1,10 +1,5 @@
 package yhjmew.no.ore.ui.apk;
 
-import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
 
 import android.content.Context;
 import android.content.pm.PackageInfo;
@@ -20,6 +15,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+
+import yhjmew.no.ore.ui.R;
+import yhjmew.no.ore.ui.utils.Utils;
 
 
 public class PackageDetector {
@@ -328,7 +326,7 @@ public class PackageDetector {
 
         try {
             FileOutputStream fos = new FileOutputStream(dest);
-            Utils.copyStreamToStream(is, fos);
+            ByteStreams.copy(is, fos);
             fos.flush();
             fos.close();
             is.close();

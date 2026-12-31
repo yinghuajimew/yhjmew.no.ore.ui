@@ -1,12 +1,7 @@
 package yhjmew.no.ore.ui.utils;
 
-import yhjmew.no.ore.ui.R;
-
-
-
 
 import android.content.Context;
-import android.os.Build;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
@@ -14,6 +9,8 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.os.LocaleListCompat;
 
 import java.util.Locale;
+
+import yhjmew.no.ore.ui.R;
 
 
 @SuppressWarnings("CommentedOutCode")
@@ -36,6 +33,16 @@ public class LanguageUtils {
         }
     }
 
+    /**
+     * 原AppLocale.isChinese
+     */
+    public static boolean isChinese() {
+        LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
+        Locale locale = locales.isEmpty() ? Locale.getDefault() : locales.get(0);
+        return locale != null && "zh".equalsIgnoreCase(locale.getLanguage());
+    }
+
+
     public static String getCurrentLanguageTag() {
         LocaleListCompat locales = AppCompatDelegate.getApplicationLocales();
         if (locales.isEmpty()) return LANG_SYSTEM;
@@ -51,7 +58,7 @@ public class LanguageUtils {
             if ("HK".equalsIgnoreCase(country) || "MO".equalsIgnoreCase(country)) return LANG_ZH_HK;
             if (country.isEmpty()) return LANG_ZH_CN;
         }
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP ? locale.toLanguageTag() : country.isEmpty() ? language : language + "-" + country;
+        return locale.toLanguageTag();
 
     }
 

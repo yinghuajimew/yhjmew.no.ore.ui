@@ -1,19 +1,17 @@
 package yhjmew.no.ore.ui.apk;
 
-import yhjmew.no.ore.ui.R;
-import yhjmew.no.ore.ui.utils.Utils;
-
-
-
 
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 
 import com.android.apksig.ApkSigner;
+import com.google.common.io.ByteStreams;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.PrivateKey;
@@ -21,8 +19,13 @@ import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 
+import yhjmew.no.ore.ui.R;
+
 
 public class SignatureManager {
+
+    private static volatile SignatureManager instance;
+    private final Context context;
 
     public static final int SIGN_TYPE_MT = 0;
     public static final int SIGN_TYPE_ZIHAO_IL = 1;
@@ -30,16 +33,28 @@ public class SignatureManager {
 
     private static final String PREF_NAME = "SignConfig";
 
-    private Context context;
+
     private int currentSignType;
     private String customSignFilePath;
     private String customSignAlias;
     private String customSignKeystorePassword;
     private String customSignKeyPassword;
 
-    public SignatureManager(Context context) {
-        this.context = context;
+    private SignatureManager(Context context) {
+        this.context = context.getApplicationContext();
         loadSignConfig();
+    }
+
+
+    public static void init(Context context) {
+        if (instance == null) synchronized (SignatureManager.class) {
+            if (instance == null) instance = new SignatureManager(context);
+        }
+    }
+
+    public static SignatureManager getInstance() {
+        if (instance == null) throw new IllegalStateException();
+        return instance;
     }
 
     /**
@@ -49,7 +64,7 @@ public class SignatureManager {
         SharedPreferences prefs = context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
         currentSignType = prefs.getInt("sign_type", SIGN_TYPE_MT);
         customSignFilePath = prefs.getString("custom_path", null);
-        customSignAlias = prefs.getString("custom_alias", "android");
+        customSignAlias = prefs.getString("custom_alias", "mt");  // mt签名别名为mt
         customSignKeystorePassword = prefs.getString("custom_ks_password", "android");
         customSignKeyPassword = prefs.getString("custom_key_password", "android");
     }
@@ -93,7 +108,6 @@ public class SignatureManager {
         String alias = null;
         String keystorePassword = null;
         String keyPassword = null;
-        KeyStore ks = null;
 
         try {
             if (currentSignType == SIGN_TYPE_MT) {
@@ -134,9 +148,10 @@ public class SignatureManager {
                 keystorePassword = customSignKeystorePassword;
                 keyPassword = customSignKeyPassword;
             } else {
-                throw new Exception(context.getString(R.string.err_sign_type_unknown) + currentSignType);
+                throw new Exception(context.getString(R.string.err_sign_type_unknown) + currentSignType); // ？？会走到这里？？
             }
 
+            KeyStore ks;
             try {
                 ks = KeyStore.getInstance(ksType);
                 ks.load(is, keystorePassword.toCharArray());
@@ -146,9 +161,10 @@ public class SignatureManager {
                         + context.getString(R.string.err_detailed) + e);
             }
 
-            KeyStore.PasswordProtection keyPasswordProtection = new KeyStore.PasswordProtection(keyPassword.toCharArray());
+            KeyStore.PasswordProtection keyPasswordProtection =
+                    new KeyStore.PasswordProtection(keyPassword.toCharArray());
 
-            KeyStore.PrivateKeyEntry keyEntry = null;
+            KeyStore.PrivateKeyEntry keyEntry;
             try {
                 keyEntry = (KeyStore.PrivateKeyEntry) ks.getEntry(alias, keyPasswordProtection);
             } catch (Exception e) {
@@ -168,16 +184,15 @@ public class SignatureManager {
             List<X509Certificate> certs = new ArrayList<X509Certificate>();
             certs.add(cert);
 
-            ApkSigner.SignerConfig signerConfig = new ApkSigner.SignerConfig.Builder(alias, privateKey, certs).build();
-            List<ApkSigner.SignerConfig> signerConfigs = new ArrayList<ApkSigner.SignerConfig>();
+            ApkSigner.SignerConfig signerConfig =
+                    new ApkSigner.SignerConfig.Builder(alias, privateKey, certs).build();
+            List<ApkSigner.SignerConfig> signerConfigs = new ArrayList<>();
             signerConfigs.add(signerConfig);
 
             try {
                 ApkSigner signer = new ApkSigner.Builder(signerConfigs)
                         .setInputApk(inputApk)
                         .setOutputApk(outputApk)
-                        .setV1SigningEnabled(true)
-                        .setV2SigningEnabled(true)
                         .setMinSdkVersion(26)
                         .build();
 
@@ -207,9 +222,7 @@ public class SignatureManager {
      * 缓存签名文件到本地
      */
     public String copySignFileToCache(Uri signUri) throws Exception {
-        if (signUri == null) {
-            throw new Exception(context.getString(R.string.err_cache_uri_null));
-        }
+        if (signUri == null) throw new Exception(context.getString(R.string.err_cache_uri_null));
 
         File cacheDir = context.getExternalCacheDir();
         if (cacheDir == null) cacheDir = context.getCacheDir();
@@ -219,37 +232,26 @@ public class SignatureManager {
         }
 
         File signCacheFile = new File(cacheDir, "custom_sign_file");
-        if (signCacheFile.exists()) {
-            signCacheFile.delete();
-        }
+        if (signCacheFile.exists()) signCacheFile.delete();
 
-        InputStream is = null;
-        try {
-            is = context.getContentResolver().openInputStream(signUri);
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_cache_unreadable) + signUri.toString() + "\n"
+        try (InputStream is = context.getContentResolver().openInputStream(signUri)) {
+            if (is == null) throw new Exception(context.getString(R.string.err_cache_empty_stream) + signUri);
+            try (FileOutputStream fos = new FileOutputStream(signCacheFile)) {
+                ByteStreams.copy(is, fos);
+                fos.flush();
+                is.close();
+            } catch (Exception e) {
+                throw new Exception(context.getString(R.string.err_cache_copy)
+                        + context.getString(R.string.fmt_target_open) + signCacheFile.getAbsolutePath() + "\n"
+                        + context.getString(R.string.err_reason) + e.getMessage());
+            }
+        } catch (FileNotFoundException e) {
+            throw new Exception(context.getString(R.string.err_cache_unreadable) + signUri + "\n"
                     + context.getString(R.string.err_reason) + e.getMessage());
         }
 
-        if (is == null) {
-            throw new Exception(context.getString(R.string.err_cache_empty_stream) + signUri.toString());
-        }
 
-        try {
-            java.io.FileOutputStream fos = new java.io.FileOutputStream(signCacheFile);
-            Utils.copyStreamToStream(is, fos);
-            fos.flush();
-            fos.close();
-            is.close();
-        } catch (Exception e) {
-            throw new Exception(context.getString(R.string.err_cache_copy)
-                    + context.getString(R.string.fmt_target_open) + signCacheFile.getAbsolutePath() + "\n"
-                    + context.getString(R.string.err_reason) + e.getMessage());
-        }
-
-        if (signCacheFile.length() == 0) {
-            throw new Exception(context.getString(R.string.err_cache_size_0));
-        }
+        if (signCacheFile.length() == 0) throw new Exception(context.getString(R.string.err_cache_size_0));
 
         return signCacheFile.getAbsolutePath();
     }

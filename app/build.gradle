@@ -60,7 +60,7 @@ android {
 }
 
 dependencies {
-    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.appcompat:appcompat:1.7.1")
 
     implementation("com.android.tools.build:apksig:9.5.3")
     implementation("com.android.tools.build:apkzlib:9.5.3")
@@ -89,7 +89,7 @@ dependencies {
     // 来源: io.github.reandroid:ARSCLib:1.3.5（Apache 2.0）
     implementation files("libs/ARSCLib-1.3.5.jar")
 
-    implementation("com.squareup.okhttp3:okhttp:4.12.1")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.google.guava:guava:33.8.0-android")
 
     // 网盘登录凭证：EncryptedSharedPreferences 用 Android Keystore 加密

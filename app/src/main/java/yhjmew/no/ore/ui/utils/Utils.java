@@ -1,8 +1,11 @@
 package yhjmew.no.ore.ui.utils;
 
 
-import java.io.InputStream;
-import java.io.OutputStream;
+import com.google.common.io.ByteStreams;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
 import java.util.List;
 
 public class Utils {
@@ -33,23 +36,6 @@ public class Utils {
         }
         return true;
     }
-
-    /**
-     * 流复制
-     */
-    public static void copyStreamToStream(InputStream is, OutputStream os) throws Exception {
-        byte[] buffer = new byte[65536];
-        int length;
-        while ((length = is.read(buffer)) > 0) {
-            os.write(buffer, 0, length);
-        }
-    }
-
-    /**
-     * 读取流的全部字节
-     * @see com.google.common.io.ByteStreams#toByteArray(InputStream) 
-     */
-    @Deprecated
 
     /**
      * 读取 16 位无符号整数（小端序）
