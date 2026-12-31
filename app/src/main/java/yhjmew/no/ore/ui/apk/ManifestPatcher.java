@@ -65,7 +65,9 @@ public class ManifestPatcher {
         }
 
         try {
-            return new AxmlWriter(axml).toByteArray();
+            AxmlWriter writer = new AxmlWriter();
+            axml.accept(writer);
+            return writer.toByteArray();
         } catch (Exception e) {
             throw new Exception(context.getString(R.string.err_parse_manifest_write)
                     + e.getMessage(), e);
